@@ -7,6 +7,7 @@ import './index.css';
 declare global {
   interface Window {
     __pashalanReactRoot?: Root;
+    __pashalanMounted?: boolean;
   }
 }
 
@@ -204,6 +205,7 @@ installStaticSafeFetchBridge();
 
 const rootContainer = document.getElementById('root');
 if (rootContainer) {
+  window.__pashalanMounted = true;
   if (!window.__pashalanReactRoot) {
     window.__pashalanReactRoot = createRoot(rootContainer);
   }

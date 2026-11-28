@@ -25,7 +25,13 @@ function githubPagesSpaFallbackPlugin() {
       // 2. Also copy the fresh bundle to /assets/pashalan-v2.js, /assets/app.js, and all historical
       //    index-*.js hashes so any browser holding a previous index.html also gets HTTP 200.
       if (fs.existsSync(assetsDir) && fs.existsSync(indexHtml)) {
-        const htmlContent = fs.readFileSync(indexHtml, 'utf8');
+        let htmlContent = fs.readFileSync(indexHtml, 'utf8');
+        // Remove unnecessary crossorigin attributes on same-origin /assets/ tags to prevent CDN/CORS mismatches
+        htmlContent = htmlContent
+          .replace(/<script type="module" crossorigin src="\/assets\//g, '<script type="module" src="/assets/')
+          .replace(/<link rel="modulepreload" crossorigin href="\/assets\//g, '<link rel="modulepreload" href="/assets/')
+          .replace(/<link rel="stylesheet" crossorigin href="\/assets\//g, '<link rel="stylesheet" href="/assets/');
+        fs.writeFileSync(indexHtml, htmlContent, 'utf8');
         fs.copyFileSync(indexHtml, notFoundHtml);
 
         const jsMatch = htmlContent.match(/\/assets\/(index-[A-Za-z0-9_.-]+\.js)/);
@@ -45,6 +51,8 @@ function githubPagesSpaFallbackPlugin() {
           'app.js',
           'index.js',
           // Exact verified hashes from all GitHub Pages deployments (Nov 24 - Nov 28)
+          'index-_gK-4tGB.js',
+          'index-Bv5d0zYP.js',
           'index-C__s_gR-.js',
           'index-C_DWr0Ry.js',
           'index-C-HicuYO.js',
@@ -215,6 +223,39 @@ export default defineConfig(() => {
     build: {
       target: 'es2020',
       sourcemap: false,
+      rollupOptions: {
+        output: {
+          chunkFileNames: 'assets/[name].js',
+          manualChunks(id: string) {
+            if (id.includes('node_modules/react') || id.includes('node_modules/react-dom')) {
+              return 'chunk-react';
+            }
+            if (id.includes('node_modules/lucide-react')) {
+              return 'chunk-icons';
+            }
+            if (id.includes('megaTemplatesCatalog') || id.includes('spatialCatalog')) {
+              return 'chunk-catalog';
+            }
+            if (
+              id.includes('contentPagesData') ||
+              id.includes('pluginsCatalog') ||
+              id.includes('hostingDomainsCatalog')
+            ) {
+              return 'chunk-content';
+            }
+            if (
+              id.includes('instagramShopDemosCatalog') ||
+              id.includes('instagramToSitePillarData') ||
+              id.includes('InstagramPillarArticleView') ||
+              id.includes('InstagramConvertedShopModal') ||
+              id.includes('ReelsPromoStudio')
+            ) {
+              return 'chunk-ig';
+            }
+            return undefined;
+          },
+        },
+      },
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.

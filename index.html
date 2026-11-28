@@ -228,9 +228,9 @@
             });
           }
 
-          // Self-heal ONLY if a production /assets/ script or stylesheet actually fails to load (404/network error)
+          // Self-heal if a production /assets/ script fails OR if React hasn't mounted within 3.5s
           var recoverApp = function () {
-            if (window.__pashalanFallbackLoaded) return;
+            if (window.__pashalanFallbackLoaded || window.__pashalanMounted) return;
             if (document.querySelector('script[src="/src/main.tsx"]')) return;
             window.__pashalanFallbackLoaded = true;
             var ts = Date.now();
@@ -258,33 +258,39 @@
             },
             true
           );
+
+          setTimeout(function () {
+            if (!window.__pashalanMounted) {
+              recoverApp();
+            }
+          }, 3500);
         } catch (e) {}
       })();
     </script>
   </head>
   <body class="bg-[#F8FAFC] text-slate-900 antialiased selection:bg-blue-600/15 selection:text-blue-800">
     <div id="root">
-      <!-- Instant 0ms Pre-Rendered Shell for Users on Slow Connections & Googlebot Crawlers -->
+      <!-- Instant 0ms Full-Viewport Pre-Rendered Shell for Users on Slow Connections & Googlebot Crawlers -->
       <div
         dir="rtl"
-        style="min-height:100vh;background:#070B14;color:#F8FAFC;font-family:'Vazirmatn',system-ui,-apple-system,sans-serif;margin:0;padding:0;"
+        style="min-height:100vh;background:#F8FAFC;color:#0F172A;font-family:'Vazirmatn',system-ui,-apple-system,sans-serif;margin:0;padding:0;"
       >
         <header
-          style="border-bottom:1px solid rgba(255,255,255,0.1);background:rgba(11,17,32,0.95);padding:14px 20px;"
+          style="border-bottom:1px solid #E2E8F0;background:#FFFFFF;padding:14px 20px;"
         >
           <div
             style="max-width:1360px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;"
           >
             <a
               href="/"
-              style="display:flex;align-items:center;gap:10px;text-decoration:none;color:#FFFFFF;"
+              style="display:flex;align-items:center;gap:10px;text-decoration:none;color:#0F172A;"
             >
               <span
-                style="width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#1D4ED8,#059669);display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:18px;color:#FFFFFF;"
+                style="width:36px;height:36px;border-radius:10px;background:#2563EB;display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:18px;color:#FFFFFF;"
               >
                 P
               </span>
-              <strong style="font-size:16px;font-weight:900;color:#FFFFFF;">
+              <strong style="font-size:16px;font-weight:900;color:#0F172A;">
                 پاشالان | پلتفرم مهندسی طراحی سایت
               </strong>
             </a>
@@ -292,17 +298,17 @@
               aria-label="منوی اصلی پاشالان"
               style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;font-size:13px;font-weight:700;"
             >
-              <a href="/templates" style="color:#E2E8F0;text-decoration:none;">۱۴۰ طرح زنده</a>
-              <a href="/tools" style="color:#E2E8F0;text-decoration:none;">ابزارها و ۱۴ افزونه</a>
-              <a href="/services" style="color:#E2E8F0;text-decoration:none;">تعرفه و پکیج‌ها</a>
-              <a href="/blog" style="color:#E2E8F0;text-decoration:none;">مقالات و دانش</a>
+              <a href="/templates" style="color:#334155;text-decoration:none;">۱۴۰ طرح زنده</a>
+              <a href="/tools" style="color:#334155;text-decoration:none;">ابزارها و ۱۴ افزونه</a>
+              <a href="/services" style="color:#334155;text-decoration:none;">تعرفه و پکیج‌ها</a>
+              <a href="/blog" style="color:#334155;text-decoration:none;">مقالات و دانش</a>
               <a
                 href="/blog/convert-instagram-followers-to-website-buyers"
-                style="color:#6EE7B7;text-decoration:none;"
+                style="color:#059669;text-decoration:none;"
               >
                 تبدیل پیج اینستاگرام به سایت
               </a>
-              <a href="/contact" style="color:#E2E8F0;text-decoration:none;">تماس با ما</a>
+              <a href="/contact" style="color:#334155;text-decoration:none;">تماس با ما</a>
               <a
                 href="tel:+989197254078"
                 aria-label="تماس مستقیم با مشاور فروش پاشالان"
@@ -314,9 +320,9 @@
           </div>
         </header>
 
-        <main style="max-width:1360px;margin:0 auto;padding:42px 20px 64px;">
+        <main style="max-width:1360px;margin:0 auto;padding:28px 20px 64px;">
           <section
-            style="border-radius:24px;background:linear-gradient(135deg,#0F172A 0%,#1E293B 100%);border:1px solid rgba(52,211,153,0.3);padding:36px 28px;box-shadow:0 24px 60px rgba(0,0,0,0.4);"
+            style="border-radius:24px;background:linear-gradient(135deg,#0F172A 0%,#1E293B 100%);border:1px solid rgba(52,211,153,0.3);padding:36px 28px;box-shadow:0 20px 50px rgba(15,23,42,0.18);margin-bottom:24px;"
           >
             <div
               style="display:inline-block;padding:6px 14px;border-radius:999px;background:rgba(16,185,129,0.18);border:1px solid rgba(52,211,153,0.4);color:#6EE7B7;font-size:12px;font-weight:800;margin-bottom:16px;"
@@ -324,12 +330,12 @@
               پکیج ویژه ۱۴۰۵ • تحویل ۴۸ تا ۷۲ ساعته • مالکیت ۱۰۰٪ کارفرما
             </div>
             <h1
-              style="font-size:clamp(24px,4vw,42px);font-weight:900;line-height:1.35;color:#FFFFFF;margin:0 0 16px;"
+              style="font-size:clamp(22px,3.6vw,38px);font-weight:900;line-height:1.38;color:#FFFFFF;margin:0 0 14px;"
             >
               طراحی سایت کامل با دامنه .com رایگان و هاست رایگان فقط ۲۰ میلیون تومان
             </h1>
             <p
-              style="font-size:15px;line-height:1.9;color:#CBD5E1;max-width:880px;margin:0 0 26px;"
+              style="font-size:14px;line-height:1.9;color:#CBD5E1;max-width:880px;margin:0 0 22px;"
             >
               سفارش آنلاین طراحی وب‌سایت فروشگاهی، شرکتی، پزشکی و خدماتی با بیش از ۱۴۰ طرح زنده
               ایرانی و قابلیت تست رایگان نام و لوگوی برند شما قبل از سفارش؛ همراه با درگاه پرداخت
@@ -339,24 +345,41 @@
             <div style="display:flex;flex-wrap:wrap;gap:12px;">
               <a
                 href="/templates"
-                style="padding:13px 24px;border-radius:14px;background:#2563EB;color:#FFFFFF;text-decoration:none;font-weight:900;font-size:14px;"
+                style="padding:12px 22px;border-radius:14px;background:#2563EB;color:#FFFFFF;text-decoration:none;font-weight:900;font-size:13px;"
               >
                 مشاهده ۱۴۰ طرح زنده ایرانی
               </a>
               <a
                 href="/blog/convert-instagram-followers-to-website-buyers"
-                style="padding:13px 24px;border-radius:14px;background:#059669;color:#FFFFFF;text-decoration:none;font-weight:900;font-size:14px;"
+                style="padding:12px 22px;border-radius:14px;background:#059669;color:#FFFFFF;text-decoration:none;font-weight:900;font-size:13px;"
               >
                 ۲۰ نمونه تبدیل پیج اینستاگرام به سایت
               </a>
               <a
                 href="/tools"
-                style="padding:13px 24px;border-radius:14px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.2);color:#FFFFFF;text-decoration:none;font-weight:800;font-size:14px;"
+                style="padding:12px 22px;border-radius:14px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.22);color:#FFFFFF;text-decoration:none;font-weight:800;font-size:13px;"
               >
                 ۱۴ افزونه تخصصی و ابزارهای رایگان
               </a>
             </div>
           </section>
+
+          <div
+            style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;"
+          >
+            <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:20px;padding:20px;">
+              <strong style="display:block;font-size:15px;color:#0F172A;margin-bottom:6px;">۱۴۰ طرح آماده زنده ایرانی (۷ صنف)</strong>
+              <span style="font-size:13px;color:#475569;line-height:1.7;">تست رایگان نام و لوگوی برند شما روی ۱۴۰ قالب فروشگاهی، کلینیک، شرکتی، املاک، پوشاک، کافه و آموزشگاه؛ شروع از ۸ میلیون تومان با دامنه .ir و هاست رایگان.</span>
+            </div>
+            <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:20px;padding:20px;">
+              <strong style="display:block;font-size:15px;color:#0F172A;margin-bottom:6px;">پکیج VIP دامنه .com و هاست رایگان</strong>
+              <span style="font-size:13px;color:#475569;line-height:1.7;">ثبت دامنه بین‌المللی .com یک‌ساله به نام کارفرما، هاست ابری پرسرعت، اینماد، درگاه بله و شاپرک، اقساط اسنپ‌پی و ترب فقط ۲۰ میلیون تومان.</span>
+            </div>
+            <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:20px;padding:20px;">
+              <strong style="display:block;font-size:15px;color:#0F172A;margin-bottom:6px;">۱۴ افزونه تخصصی + استعلام زنده دامنه</strong>
+              <span style="font-size:13px;color:#475569;line-height:1.7;">۴ افزونه کاملاً رایگان (درگاه بله/شاپرک، ورود پیامکی OTP، سئو پرو و پست/تیپاکس ۱۴۰۵) به همراه ۱۰ افزونه Pro و VIP و مشاور هوش مصنوعی.</span>
+            </div>
+          </div>
         </main>
       </div>
     </div>
