@@ -162,6 +162,34 @@ class RootErrorBoundary extends React.Component<
   }
 }
 
+function purgeLegacyServiceWorkersAndCaches(): void {
+  try {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker
+        .getRegistrations()
+        .then((regs) => {
+          for (const reg of regs) {
+            reg.unregister().catch(() => {});
+          }
+        })
+        .catch(() => {});
+    }
+    if ('caches' in window) {
+      caches
+        .keys()
+        .then((keys) => {
+          for (const key of keys) {
+            caches.delete(key).catch(() => {});
+          }
+        })
+        .catch(() => {});
+    }
+  } catch {
+    // ignore
+  }
+}
+
+purgeLegacyServiceWorkersAndCaches();
 sanitizeStoredState();
 installStaticSafeFetchBridge();
 
