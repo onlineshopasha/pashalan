@@ -135,7 +135,7 @@ export default function App() {
   const [activeHomeSectionRoute, setActiveHomeSectionRoute] = useState<
     null | 'domain-checker' | 'ai-studio' | 'calculator' | 'tracker'
   >(null);
-  const [belowFoldReady, setBelowFoldReady] = useState<boolean>(false);
+  const [belowFoldReady, setBelowFoldReady] = useState<boolean>(true);
 
   useEffect(() => {
     if (belowFoldReady) return;

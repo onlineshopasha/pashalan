@@ -45,6 +45,7 @@ function githubPagesSpaFallbackPlugin() {
           'app.js',
           'index.js',
           // Exact verified hashes from all GitHub Pages deployments (Nov 24 - Nov 28)
+          'index-C__s_gR-.js',
           'index-C_DWr0Ry.js',
           'index-C-HicuYO.js',
           'index-B1IaaUOu.js',
