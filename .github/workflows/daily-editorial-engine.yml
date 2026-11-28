@@ -1,9 +1,6 @@
 name: Pashalan Google-Compliant Daily Editorial Engine (E-E-A-T)
 
 on:
-  schedule:
-    # Runs automatically twice daily (09:00 and 21:00 Iran time) — safe human publishing cadence
-    - cron: '30 5,17 * * *'
   workflow_dispatch:
 
 permissions:

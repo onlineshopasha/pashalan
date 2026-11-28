@@ -669,7 +669,7 @@ async function createServer() {
       'max-age=31536000; includeSubDomains'
     );
     res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
-    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     if (IS_PROD) {
       res.setHeader(
         'Content-Security-Policy',
@@ -2838,6 +2838,8 @@ ${bundlesSummary}
       },
       appType: 'spa',
     });
+
+    app.use('/assets', express.static(path.join(__dirname, 'dist', 'assets')));
 
     // Serve clean SPA routes with dynamic server-side SEO meta tags for crawlers & direct loads
     app.use(async (req: Request, res: Response, next: NextFunction) => {

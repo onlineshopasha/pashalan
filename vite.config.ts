@@ -13,31 +13,35 @@ function githubPagesSpaFallbackPlugin() {
       const notFoundHtml = path.join(distDir, '404.html');
       const noJekyllFile = path.join(distDir, '.nojekyll');
       const assetsDir = path.join(distDir, 'assets');
-      const buildStamp = Date.now().toString(36);
 
       if (fs.existsSync(distDir)) {
         fs.writeFileSync(noJekyllFile, '');
       }
 
-      // Permanent anti-white-screen protection behind ArvanCloud CDN (max-age=600):
-      // 1. Always serve stable /assets/app.js and /assets/app.css with ?v=<stamp> cache buster
-      //    so ANY cached index.html (even from weeks ago) gets HTTP 200 on /assets/app.js?v=...
-      // 2. Also keep copies of all historical hashed filenames so browsers holding older HTML never 404.
+      // Permanent anti-white-screen protection behind ArvanCloud CDN:
+      // 1. Keep Vite's unique content-hashed path (/assets/index-<hash>.js & /assets/index-<hash>.css)
+      //    in index.html so ArvanCloud's Iranian edge POPs (which ignore ?v= query strings on static files)
+      //    ALWAYS get a 100% cache MISS and never serve the poisoned Nov 26 /assets/app.js cache.
+      // 2. Also copy the fresh bundle to /assets/pashalan-v2.js, /assets/app.js, and all historical
+      //    index-*.js hashes so any browser holding a previous index.html also gets HTTP 200.
       if (fs.existsSync(assetsDir) && fs.existsSync(indexHtml)) {
-        let htmlContent = fs.readFileSync(indexHtml, 'utf8');
-        const jsMatch = htmlContent.match(/\/assets\/([A-Za-z0-9_.-]+\.js)/);
-        const cssMatch = htmlContent.match(/\/assets\/([A-Za-z0-9_.-]+\.css)/);
-        const mainJs = jsMatch ? jsMatch[1] : 'app.js';
-        const mainCss = cssMatch ? cssMatch[1] : 'app.css';
-
-        // Rewrite HTML <script>/<link> attributes to stable /assets/app.js?v=<stamp> & /assets/app.css?v=<stamp>
-        htmlContent = htmlContent
-          .replace(/src="\/assets\/[A-Za-z0-9_.-]+\.js(\?[^"]*)?"/g, `src="/assets/app.js?v=${buildStamp}"`)
-          .replace(/href="\/assets\/[A-Za-z0-9_.-]+\.css(\?[^"]*)?"/g, `href="/assets/app.css?v=${buildStamp}"`);
-        fs.writeFileSync(indexHtml, htmlContent, 'utf8');
+        const htmlContent = fs.readFileSync(indexHtml, 'utf8');
         fs.copyFileSync(indexHtml, notFoundHtml);
 
+        const jsMatch = htmlContent.match(/\/assets\/(index-[A-Za-z0-9_.-]+\.js)/);
+        const cssMatch = htmlContent.match(/\/assets\/(index-[A-Za-z0-9_.-]+\.css)/);
+        const filesInAssets = fs.readdirSync(assetsDir);
+        const mainJs =
+          (jsMatch && jsMatch[1]) ||
+          filesInAssets.find((f) => f.startsWith('index-') && f.endsWith('.js')) ||
+          null;
+        const mainCss =
+          (cssMatch && cssMatch[1]) ||
+          filesInAssets.find((f) => f.startsWith('index-') && f.endsWith('.css')) ||
+          null;
+
         const legacyJsNames = [
+          'pashalan-v2.js',
           'app.js',
           'index.js',
           'index-BpZTsJgG.js',
@@ -52,6 +56,7 @@ function githubPagesSpaFallbackPlugin() {
           'index-DYLn_9Uj.js',
         ];
         const legacyCssNames = [
+          'pashalan-v2.css',
           'app.css',
           'index.css',
           'index-DVzZyg9M.css',
@@ -63,27 +68,32 @@ function githubPagesSpaFallbackPlugin() {
           'index-CJlvsXUw.css',
         ];
 
-        const srcJs = path.join(assetsDir, mainJs);
-        if (fs.existsSync(srcJs)) {
-          for (const alias of legacyJsNames) {
-            const dest = path.join(assetsDir, alias);
-            if (dest !== srcJs) {
-              fs.copyFileSync(srcJs, dest);
-            }
-          }
-        }
-        const srcCss = path.join(assetsDir, mainCss);
-        if (fs.existsSync(srcCss)) {
-          for (const alias of legacyCssNames) {
-            const dest = path.join(assetsDir, alias);
-            if (dest !== srcCss) {
-              fs.copyFileSync(srcCss, dest);
+        if (mainJs) {
+          const srcJs = path.join(assetsDir, mainJs);
+          if (fs.existsSync(srcJs)) {
+            for (const alias of legacyJsNames) {
+              const dest = path.join(assetsDir, alias);
+              if (dest !== srcJs) {
+                fs.copyFileSync(srcJs, dest);
+              }
             }
           }
         }
 
-        // Pre-create key SEO SPA route index.html files so GitHub Pages returns HTTP 200 (not 404)
-        const staticSpaRoutes = [
+        if (mainCss) {
+          const srcCss = path.join(assetsDir, mainCss);
+          if (fs.existsSync(srcCss)) {
+            for (const alias of legacyCssNames) {
+              const dest = path.join(assetsDir, alias);
+              if (dest !== srcCss) {
+                fs.copyFileSync(srcCss, dest);
+              }
+            }
+          }
+        }
+
+        // Pre-create static index.html for EVERY route in sitemap.xml + editorial feed so GitHub Pages always returns HTTP 200 (never 404) for Googlebot
+        const routeSet = new Set<string>([
           'blog',
           'blog/convert-instagram-followers-to-website-buyers',
           'templates',
@@ -96,11 +106,56 @@ function githubPagesSpaFallbackPlugin() {
           'ai-studio',
           'tracker',
           'auth',
-        ];
-        for (const route of staticSpaRoutes) {
+          'reels-promo',
+        ]);
+
+        const sitemapPath = path.resolve(import.meta.dirname, 'public', 'sitemap.xml');
+        if (fs.existsSync(sitemapPath)) {
+          const xml = fs.readFileSync(sitemapPath, 'utf8');
+          const matches = xml.matchAll(/<loc>https:\/\/pashalan\.ir\/([^<]+)<\/loc>/g);
+          for (const m of matches) {
+            const cleanRoute = m[1].replace(/^\/+|\/+$/g, '').trim();
+            if (cleanRoute && !/\.[a-z0-9]{1,6}$/i.test(cleanRoute)) {
+              routeSet.add(cleanRoute);
+            }
+          }
+        }
+
+        const feedPath = path.resolve(
+          import.meta.dirname,
+          'public',
+          'data',
+          'auto-editorial-feed.json'
+        );
+        if (fs.existsSync(feedPath)) {
+          try {
+            const feed = JSON.parse(fs.readFileSync(feedPath, 'utf8'));
+            if (feed && Array.isArray(feed.articles)) {
+              for (const art of feed.articles) {
+                if (art && typeof art.slug === 'string' && art.slug.trim()) {
+                  routeSet.add(`blog/${art.slug.trim()}`);
+                }
+              }
+            }
+          } catch {
+            // ignore
+          }
+        }
+
+        for (const route of routeSet) {
           const routeDir = path.join(distDir, route);
           fs.mkdirSync(routeDir, { recursive: true });
-          fs.copyFileSync(indexHtml, path.join(routeDir, 'index.html'));
+          const canonicalUrl = `https://pashalan.ir/${route}`;
+          const routeHtml = htmlContent
+            .replace(
+              /<link rel="canonical" href="https:\/\/pashalan\.ir\/" \/>/,
+              `<link rel="canonical" href="${canonicalUrl}" />`
+            )
+            .replace(
+              /<meta property="og:url" content="https:\/\/pashalan\.ir\/" \/>/,
+              `<meta property="og:url" content="${canonicalUrl}" />`
+            );
+          fs.writeFileSync(path.join(routeDir, 'index.html'), routeHtml, 'utf8');
         }
       }
     },
@@ -121,19 +176,8 @@ export default defineConfig(() => {
       },
     },
     build: {
+      target: 'es2020',
       sourcemap: false,
-      rollupOptions: {
-        output: {
-          entryFileNames: 'assets/app.js',
-          chunkFileNames: 'assets/[name]-[hash].js',
-          assetFileNames: (assetInfo) => {
-            if (assetInfo.name && assetInfo.name.endsWith('.css')) {
-              return 'assets/app.css';
-            }
-            return 'assets/[name]-[hash][extname]';
-          },
-        },
-      },
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.

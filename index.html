@@ -198,34 +198,53 @@
     <script>
       (function () {
         try {
-          if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.getRegistrations().then(function (regs) {
-              for (var i = 0; i < regs.length; i++) {
-                regs[i].unregister();
-              }
+          var hadController = Boolean(
+            'serviceWorker' in navigator && navigator.serviceWorker.controller
+          );
+          var swPromise =
+            'serviceWorker' in navigator
+              ? navigator.serviceWorker.getRegistrations().then(function (regs) {
+                  return Promise.all(
+                    regs.map(function (r) {
+                      return r.unregister();
+                    })
+                  );
+                })
+              : Promise.resolve();
+          var cachePromise =
+            'caches' in window
+              ? caches.keys().then(function (keys) {
+                  return Promise.all(
+                    keys.map(function (k) {
+                      return caches.delete(k);
+                    })
+                  );
+                })
+              : Promise.resolve();
+
+          if (hadController && !sessionStorage.getItem('__pashalan_sw_purged')) {
+            sessionStorage.setItem('__pashalan_sw_purged', '1');
+            Promise.all([swPromise, cachePromise]).then(function () {
+              window.location.reload();
             });
           }
-          if ('caches' in window) {
-            caches.keys().then(function (keys) {
-              for (var j = 0; j < keys.length; j++) {
-                caches.delete(keys[j]);
-              }
-            });
-          }
-          // Self-heal if a cached index.html references an outdated JS/CSS chunk
+
+          // Self-heal ONLY if a production /assets/ script or stylesheet actually fails to load (404/network error)
           var recoverApp = function () {
             if (window.__pashalanFallbackLoaded) return;
+            if (document.querySelector('script[src="/src/main.tsx"]')) return;
             window.__pashalanFallbackLoaded = true;
             var ts = Date.now();
             var l = document.createElement('link');
             l.rel = 'stylesheet';
-            l.href = '/assets/app.css?v=' + ts;
+            l.href = '/assets/pashalan-v2.css?v=' + ts;
             document.head.appendChild(l);
             var s = document.createElement('script');
             s.type = 'module';
-            s.src = '/assets/app.js?v=' + ts;
+            s.src = '/assets/pashalan-v2.js?v=' + ts;
             document.head.appendChild(s);
           };
+
           window.addEventListener(
             'error',
             function (ev) {
@@ -240,18 +259,108 @@
             },
             true
           );
-          setTimeout(function () {
-            var rootEl = document.getElementById('root');
-            if (rootEl && rootEl.childNodes.length === 0) {
-              recoverApp();
-            }
-          }, 3500);
         } catch (e) {}
       })();
     </script>
   </head>
   <body class="bg-[#F8FAFC] text-slate-900 antialiased selection:bg-blue-600/15 selection:text-blue-800">
-    <div id="root"></div>
+    <div id="root">
+      <!-- Instant 0ms Pre-Rendered Shell for Users on Slow Connections & Googlebot Crawlers -->
+      <div
+        dir="rtl"
+        style="min-height:100vh;background:#070B14;color:#F8FAFC;font-family:'Vazirmatn',system-ui,-apple-system,sans-serif;margin:0;padding:0;"
+      >
+        <header
+          style="border-bottom:1px solid rgba(255,255,255,0.1);background:rgba(11,17,32,0.95);padding:14px 20px;"
+        >
+          <div
+            style="max-width:1360px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;"
+          >
+            <a
+              href="/"
+              style="display:flex;align-items:center;gap:10px;text-decoration:none;color:#FFFFFF;"
+            >
+              <span
+                style="width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#1D4ED8,#059669);display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:18px;color:#FFFFFF;"
+              >
+                P
+              </span>
+              <strong style="font-size:16px;font-weight:900;color:#FFFFFF;">
+                پاشالان | پلتفرم مهندسی طراحی سایت
+              </strong>
+            </a>
+            <nav
+              aria-label="منوی اصلی پاشالان"
+              style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;font-size:13px;font-weight:700;"
+            >
+              <a href="/templates" style="color:#E2E8F0;text-decoration:none;">۱۴۰ طرح زنده</a>
+              <a href="/tools" style="color:#E2E8F0;text-decoration:none;">ابزارها و ۱۴ افزونه</a>
+              <a href="/services" style="color:#E2E8F0;text-decoration:none;">تعرفه و پکیج‌ها</a>
+              <a href="/blog" style="color:#E2E8F0;text-decoration:none;">مقالات و دانش</a>
+              <a
+                href="/blog/convert-instagram-followers-to-website-buyers"
+                style="color:#6EE7B7;text-decoration:none;"
+              >
+                تبدیل پیج اینستاگرام به سایت
+              </a>
+              <a href="/contact" style="color:#E2E8F0;text-decoration:none;">تماس با ما</a>
+              <a
+                href="tel:+989197254078"
+                aria-label="تماس مستقیم با مشاور فروش پاشالان"
+                style="padding:8px 14px;border-radius:10px;background:#059669;color:#FFFFFF;text-decoration:none;font-weight:800;"
+              >
+                تماس مستقیم مشاوره
+              </a>
+            </nav>
+          </div>
+        </header>
+
+        <main style="max-width:1360px;margin:0 auto;padding:42px 20px 64px;">
+          <section
+            style="border-radius:24px;background:linear-gradient(135deg,#0F172A 0%,#1E293B 100%);border:1px solid rgba(52,211,153,0.3);padding:36px 28px;box-shadow:0 24px 60px rgba(0,0,0,0.4);"
+          >
+            <div
+              style="display:inline-block;padding:6px 14px;border-radius:999px;background:rgba(16,185,129,0.18);border:1px solid rgba(52,211,153,0.4);color:#6EE7B7;font-size:12px;font-weight:800;margin-bottom:16px;"
+            >
+              پکیج ویژه ۱۴۰۵ • تحویل ۴۸ تا ۷۲ ساعته • مالکیت ۱۰۰٪ کارفرما
+            </div>
+            <h1
+              style="font-size:clamp(24px,4vw,42px);font-weight:900;line-height:1.35;color:#FFFFFF;margin:0 0 16px;"
+            >
+              طراحی سایت کامل با دامنه .com رایگان و هاست رایگان فقط ۲۰ میلیون تومان
+            </h1>
+            <p
+              style="font-size:15px;line-height:1.9;color:#CBD5E1;max-width:880px;margin:0 0 26px;"
+            >
+              سفارش آنلاین طراحی وب‌سایت فروشگاهی، شرکتی، پزشکی و خدماتی با بیش از ۱۴۰ طرح زنده
+              ایرانی و قابلیت تست رایگان نام و لوگوی برند شما قبل از سفارش؛ همراه با درگاه پرداخت
+              مستقیم بله و شاپرک، خرید اقساطی اسنپ‌پی، اتصال خودکار به ترب، سئو و اسکیما پرو گوگل و
+              پشتیبانی فنی کامل. (طرح‌های آماده ۱ تا ۱۰ صفحه‌ای شروع از ۸ میلیون تومان)
+            </p>
+            <div style="display:flex;flex-wrap:wrap;gap:12px;">
+              <a
+                href="/templates"
+                style="padding:13px 24px;border-radius:14px;background:#2563EB;color:#FFFFFF;text-decoration:none;font-weight:900;font-size:14px;"
+              >
+                مشاهده ۱۴۰ طرح زنده ایرانی
+              </a>
+              <a
+                href="/blog/convert-instagram-followers-to-website-buyers"
+                style="padding:13px 24px;border-radius:14px;background:#059669;color:#FFFFFF;text-decoration:none;font-weight:900;font-size:14px;"
+              >
+                ۲۰ نمونه تبدیل پیج اینستاگرام به سایت
+              </a>
+              <a
+                href="/tools"
+                style="padding:13px 24px;border-radius:14px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.2);color:#FFFFFF;text-decoration:none;font-weight:800;font-size:14px;"
+              >
+                ۱۴ افزونه تخصصی و ابزارهای رایگان
+              </a>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

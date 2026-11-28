@@ -16,5 +16,18 @@ self.addEventListener('activate', function (event) {
       .then(function () {
         return self.registration.unregister();
       })
+      .then(function () {
+        return self.clients.claim();
+      })
+      .then(function () {
+        return self.clients.matchAll({ type: 'window' });
+      })
+      .then(function (windowClients) {
+        windowClients.forEach(function (client) {
+          if (client.url && 'navigate' in client) {
+            client.navigate(client.url).catch(function () {});
+          }
+        });
+      })
   );
 });

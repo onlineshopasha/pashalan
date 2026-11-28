@@ -75,6 +75,7 @@ import { PluginDetailPage } from './components/PluginDetailPage';
 import { ContactPage } from './components/ContactPage';
 import { AdminPanelModal } from './components/AdminPanelModal';
 import { InstagramPillarArticleView } from './components/InstagramPillarArticleView';
+import { ReelsPromoStudio } from './components/ReelsPromoStudio';
 export type ActivePageView =
   | 'home'
   | 'templates'
@@ -84,7 +85,8 @@ export type ActivePageView =
   | 'blog'
   | 'about'
   | 'contact'
-  | 'auth';
+  | 'auth'
+  | 'reels-promo';
 
 export default function App() {
   // Multi-Page Navigation State
@@ -283,6 +285,13 @@ export default function App() {
         setActiveHomeSectionRoute(null);
         return;
       }
+      if (rawPath === '/reels-promo') {
+        setActivePage('reels-promo');
+        setSelectedBlogArticle(null);
+        setSelectedPluginSlug(null);
+        setActiveHomeSectionRoute(null);
+        return;
+      }
       if (
         rawPath === '/domain-checker' ||
         rawPath === '/ai-studio' ||
@@ -408,6 +417,7 @@ export default function App() {
 
   // Dynamic Per-Page, Per-Section, Per-Plugin, Per-Article & Per-Industry SEO + JSON-LD Engine
   useEffect(() => {
+    if (activePage === 'reels-promo') return;
     const activeShelf =
       selectedCategory !== 'all'
         ? CATEGORY_SHELVES.find((s) => s.id === selectedCategory)
@@ -597,6 +607,7 @@ export default function App() {
       about: '/about',
       contact: '/contact',
       auth: '/auth',
+      'reels-promo': '/reels-promo',
     };
     const nextPath = pathMap[page] || '/';
     if (window.location.pathname !== nextPath || window.location.hash) {
@@ -2150,6 +2161,9 @@ export default function App() {
               </div>
             </div>
           </section>
+        )}
+        {activePage === 'reels-promo' && (
+          <ReelsPromoStudio onBackHome={() => navigateToPage('home')} />
         )}
         {/* =================================================================== */}
         {/* PAGE 8: DEDICATED TOOLS HUB (FREE LIVE TOOLS + 14 PLUGINS)          */}
