@@ -190,6 +190,25 @@ export default function App() {
 
       const rawPath = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
 
+      if (
+        rawPath === '/open' ||
+        rawPath === '/llms-live' ||
+        rawPath === '/api/open' ||
+        rawPath === '/index.html'
+      ) {
+        try {
+          window.history.replaceState(null, '', '/');
+        } catch {
+          // ignore
+        }
+        setActivePage('home');
+        setSelectedCategory('all');
+        setSelectedBlogArticle(null);
+        setSelectedPluginSlug(null);
+        setActiveHomeSectionRoute(null);
+        return;
+      }
+
       if (rawPath === '/templates') {
         setActivePage('templates');
         setSelectedCategory('all');

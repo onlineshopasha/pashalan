@@ -45,6 +45,7 @@ function githubPagesSpaFallbackPlugin() {
           'app.js',
           'index.js',
           // Exact verified hashes from all GitHub Pages deployments (Nov 24 - Nov 28)
+          'index-C_DWr0Ry.js',
           'index-C-HicuYO.js',
           'index-B1IaaUOu.js',
           'index-pbKbENIy.js',
@@ -66,6 +67,13 @@ function githubPagesSpaFallbackPlugin() {
           'index-CObQ4Yic.js',
           'index-Bbr3Ptoe.js',
           'index-DYLn_9Uj.js',
+        ];
+        const legacyVendorStubs = [
+          'jsx-dev-runtime-D7BnGtkn.js',
+          'rolldown-runtime-WkwZ5CU-.js',
+          'icons-vendor-EWqu_r2r.js',
+          'react-vendor-By_yegH-.js',
+          'catalog-data-BTMONhmh.js',
         ];
         const legacyCssNames = [
           'pashalan-v2.css',
@@ -98,6 +106,13 @@ function githubPagesSpaFallbackPlugin() {
           }
         }
 
+        for (const stub of legacyVendorStubs) {
+          const stubPath = path.join(assetsDir, stub);
+          if (!fs.existsSync(stubPath)) {
+            fs.writeFileSync(stubPath, 'export {};\n', 'utf8');
+          }
+        }
+
         if (mainCss) {
           const srcCss = path.join(assetsDir, mainCss);
           if (fs.existsSync(srcCss)) {
@@ -112,6 +127,9 @@ function githubPagesSpaFallbackPlugin() {
 
         // Pre-create static index.html for EVERY route in sitemap.xml + editorial feed so GitHub Pages always returns HTTP 200 (never 404) for Googlebot
         const routeSet = new Set<string>([
+          'open',
+          'llms-live',
+          'api/open',
           'blog',
           'blog/convert-instagram-followers-to-website-buyers',
           'templates',

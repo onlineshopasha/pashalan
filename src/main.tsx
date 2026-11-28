@@ -184,6 +184,15 @@ function purgeLegacyServiceWorkersAndCaches(): void {
         })
         .catch(() => {});
     }
+    if (
+      typeof window !== 'undefined' &&
+      window.location.hostname.includes('pashalan.ir') &&
+      !sessionStorage.getItem('__pashalan_root_http_refreshed')
+    ) {
+      sessionStorage.setItem('__pashalan_root_http_refreshed', '1');
+      fetch('/', { cache: 'reload' }).catch(() => {});
+      fetch('/index.html', { cache: 'reload' }).catch(() => {});
+    }
   } catch {
     // ignore
   }
