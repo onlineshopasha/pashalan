@@ -344,7 +344,13 @@ export const ShoppingCartDrawer: React.FC<ShoppingCartDrawerProps> = ({
     }
     await completeOrderNow();
     if (safeRedirectUrl) {
-      window.location.assign(safeRedirectUrl);
+      const baleMiniApp = (window as any).Bale?.WebApp;
+      const invoiceQueryMatch = safeRedirectUrl.match(/invoice_id=[A-Za-z0-9_-]+/);
+      if (baleMiniApp && typeof baleMiniApp.openInvoice === 'function' && invoiceQueryMatch) {
+        baleMiniApp.openInvoice(invoiceQueryMatch[0]);
+      } else {
+        window.location.assign(safeRedirectUrl);
+      }
     }
   };
 

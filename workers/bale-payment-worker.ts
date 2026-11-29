@@ -380,6 +380,40 @@ export default {
       }
 
       const botToken = (env.BALE_BOT_TOKEN || '').trim();
+      const walletToken = (env.BALE_WALLET_TOKEN || '').trim();
+
+      // Auto-send interactive payment card (sendInvoice) whenever a user taps "شروع" (/start) in @Pashalanbot
+      if (update.message?.chat?.id && typeof update.message?.text === 'string' && botToken && walletToken) {
+        const chatId = update.message.chat.id;
+        const text = update.message.text.trim();
+        if (text.startsWith('/start')) {
+          const param = text.replace(/^\/start\s*/i, '').trim();
+          const amountMatch = param.match(/(\d{5,9})/);
+          const amountToman = amountMatch
+            ? Math.min(50_000_000, Math.max(50_000, Number(amountMatch[1])))
+            : 10_000_000;
+          const amountRial = amountToman * 10;
+
+          await fetch(`https://tapi.bale.ai/bot${botToken}/sendInvoice`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              chat_id: chatId,
+              title: 'فاکتور رسمی طراحی سایت پاشالان',
+              description: `پرداخت امن سفارش طراحی سایت و خدمات پاشالان (pashalan.ir) — مبلغ ${amountToman.toLocaleString('fa-IR')} تومان. روی دکمه «پرداخت» زیر بزنید تا محیط پرداخت بانکی باز شود.`,
+              payload: `PSH-BOT-${Date.now()}`,
+              provider_token: walletToken,
+              prices: [
+                {
+                  label: 'مبلغ قابل پرداخت (ریال)',
+                  amount: amountRial,
+                },
+              ],
+            }),
+          });
+        }
+      }
+
       if (update.pre_checkout_query?.id && botToken) {
         await fetch(`https://tapi.bale.ai/bot${botToken}/answerPreCheckoutQuery`, {
           method: 'POST',
