@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, CheckCircle2, ArrowUpLeft, ShieldCheck, Gift } from 'lucide-react';
+import { X, CheckCircle2, ArrowUpLeft, ShieldCheck, Gift, CreditCard } from 'lucide-react';
 import {
   SpatialKit,
   PricingTier,
@@ -23,6 +23,14 @@ interface QuickOrderModalProps {
     packageType: string;
     priceToman: number;
   }) => string;
+  onPayOnline?: (orderData: {
+    clientName: string;
+    phone: string;
+    domainName: string;
+    title: string;
+    categoryLabel: string;
+    priceToman: number;
+  }) => void;
 }
 
 export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
@@ -35,6 +43,7 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
   customServicePrice = null,
   orderMode,
   onOrderCreated,
+  onPayOnline,
 }) => {
   const [clientName, setClientName] = useState<string>('');
   const [phone, setPhone] = useState<string>('');
@@ -82,19 +91,38 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
     ? `طرح آماده (${selectedPageCount.toLocaleString('fa-IR')} صفحه) + ۶ ماه هاست ابری رایگان + دامنه .ir رایگان ۱ ساله`
     : 'طراحی و کدنویسی اختصاصی کامل (استعلام قیمت طبق خواسته‌های شما)';
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const validateFields = (): string | null => {
     if (!clientName.trim() || clientName.trim().length < 2) {
       setErrorMsg('لطفاً نام و نام خانوادگی خود را وارد نمایید.');
-      return;
+      return null;
     }
     const cleanPhone = phone.replace(/\s+/g, '');
-    if (cleanPhone.length < 10) {
-      setErrorMsg('لطفاً شماره تماس معتبر وارد نمایید.');
-      return;
+    if (!/^(09\d{9}|\+989\d{9})$/.test(cleanPhone)) {
+      setErrorMsg('لطفاً شماره موبایل معتبر ایران وارد نمایید (مثال: 09123456789).');
+      return null;
     }
-
     setErrorMsg(null);
+    return cleanPhone;
+  };
+
+  const handleProceedOnlineGateway = () => {
+    const cleanPhone = validateFields();
+    if (!cleanPhone || !onPayOnline) return;
+    onPayOnline({
+      clientName: clientName.trim(),
+      phone: cleanPhone,
+      domainName: domainName.trim() || 'yourbrand.ir',
+      title: displayTitle,
+      categoryLabel: packageLabel,
+      priceToman: displayPrice,
+    });
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanPhone = validateFields();
+    if (!cleanPhone) return;
+
     const trackingCode = onOrderCreated({
       clientName: clientName.trim(),
       phone: cleanPhone,
@@ -284,13 +312,34 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                 </div>
               )}
 
-              <button
-                type="submit"
-                className="w-full py-3.5 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <span>ثبت رایگان سفارش و دریافت کد پیگیری</span>
-                <ArrowUpLeft className="w-4 h-4" />
-              </button>
+              <div className="space-y-2.5">
+                {!isInquiryPrice && onPayOnline && (
+                  <button
+                    type="button"
+                    onClick={handleProceedOnlineGateway}
+                    className="w-full py-3.5 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+                  >
+                    <CreditCard className="w-4 h-4" />
+                    <span>ورود به درگاه پرداخت آنلاین بله / شاپرک</span>
+                    <ArrowUpLeft className="w-4 h-4" />
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  className={`w-full py-3 px-5 rounded-xl font-bold text-xs sm:text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer ${
+                    !isInquiryPrice && onPayOnline
+                      ? 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200'
+                      : 'bg-blue-600 hover:bg-blue-700 text-white'
+                  }`}
+                >
+                  <span>
+                    {!isInquiryPrice && onPayOnline
+                      ? 'ثبت رایگان سفارش بدون پرداخت (تماس مشاور)'
+                      : 'ثبت رایگان سفارش و دریافت کد پیگیری'}
+                  </span>
+                  <ArrowUpLeft className="w-4 h-4" />
+                </button>
+              </div>
             </form>
           </div>
         )}

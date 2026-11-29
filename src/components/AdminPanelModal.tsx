@@ -1,5 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
+  getPublicGatewayEndpoints,
+  savePublicGatewayEndpoints,
+} from '../utils/staticApiBridge';
+import {
   X,
   ShieldCheck,
   Lock,
@@ -197,6 +201,23 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   >({});
 
   const [copiedWebhook, setCopiedWebhook] = useState(false);
+  const [gatewayApiInput, setGatewayApiInput] = useState<string>(
+    () => getPublicGatewayEndpoints().apiBaseUrl
+  );
+  const [directPayInput, setDirectPayInput] = useState<string>(
+    () => getPublicGatewayEndpoints().directPayUrl
+  );
+  const [gatewayTestResult, setGatewayTestResult] = useState<{
+    ok: boolean;
+    mode?: string;
+    message: string;
+    hasWalletToken?: boolean;
+    hasBotToken?: boolean;
+    hasAdminChatId?: boolean;
+    hasWebhookSecret?: boolean;
+  } | null>(null);
+  const [testingGateway, setTestingGateway] = useState(false);
+  const [copiedCli, setCopiedCli] = useState(false);
 
   const showBanner = (msg: string) => {
     setStatusBanner(msg);
@@ -421,6 +442,58 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
       showBanner(
         `استعلام تراکنش ${txId}: وضعیت «${data.status}» — مبلغ ${data.amountToman.toLocaleString('fa-IR')} تومان`
       );
+    }
+  };
+
+  const handleSavePublicGatewayEndpoints = (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = savePublicGatewayEndpoints({
+      apiBaseUrl: gatewayApiInput,
+      directPayUrl: directPayInput,
+    });
+    if (!res.ok) {
+      showBanner(res.error || 'آدرس واردشده معتبر نیست.');
+      return;
+    }
+    setGatewayApiInput(res.apiBaseUrl);
+    setDirectPayInput(res.directPayUrl);
+    showBanner(
+      'آدرس‌های عمومی اتصال درگاه با تایید امنیتی ذخیره شدند (کلیدهای محرمانه صرفاً در Secrets سرور می‌مانند).'
+    );
+  };
+
+  const handleTestGatewayHealth = async () => {
+    setTestingGateway(true);
+    setGatewayTestResult(null);
+    try {
+      const resp = await fetch('/api/payment/bale/status', { method: 'GET' });
+      const data = await resp.json();
+      if (resp.ok && data.ok) {
+        const isLive = data.mode === 'live-bale-api';
+        setGatewayTestResult({
+          ok: isLive,
+          mode: data.mode,
+          hasWalletToken: Boolean(data.hasWalletToken),
+          hasBotToken: Boolean(data.hasBotToken),
+          hasAdminChatId: Boolean(data.hasAdminChatId),
+          hasWebhookSecret: Boolean(data.hasWebhookSecret),
+          message: isLive
+            ? 'اتصال زنده به سرور درگاه بله برقرار و همه توکن‌های Secrets تایید شدند.'
+            : 'سرور پاسخ داد، اما کلیدهای محرمانه (BALE_WALLET_TOKEN و BALE_BOT_TOKEN) هنوز در Secrets سرور تنظیم نشده‌اند.',
+        });
+      } else {
+        setGatewayTestResult({
+          ok: false,
+          message: 'سرور پرداخت پاسخ معتبری برنگرداند.',
+        });
+      }
+    } catch {
+      setGatewayTestResult({
+        ok: false,
+        message: 'اتصال به سرور پرداخت برقرار نشد. آدرس HTTPS سرور را بررسی کنید.',
+      });
+    } finally {
+      setTestingGateway(false);
     }
   };
 
@@ -1049,6 +1122,126 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                       {copiedWebhook ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                       <span>{copiedWebhook ? 'کپی شد' : 'کپی'}</span>
                     </button>
+                  </div>
+                </div>
+
+                {/* Secure Payment Gateway Connection & Health Dashboard (Zero Private Keys in Browser) */}
+                <div className="p-5 rounded-2xl bg-slate-950 border border-emerald-500/30 space-y-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 text-sm font-extrabold text-white">
+                        <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                        <span>داشبورد امن اتصال و کنترل سلامت درگاه پرداخت</span>
+                      </div>
+                      <p className="text-[11px] text-slate-300 leading-relaxed max-w-2xl">
+                        برای تضمین ۱۰۰٪ امنیت مالی، <strong>کلیدهای محرمانه درگاه</strong> هرگز در مرورگر ذخیره نمی‌شوند و فقط در حافظه رمزنگاری‌شده سرور (Secrets) قرار می‌گیرند. در این بخش فقط <strong>آدرس‌های عمومی اتصال</strong> را تنظیم و وضعیت زنده سرور درگاه را تست می‌کنید.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleTestGatewayHealth}
+                      disabled={testingGateway}
+                      className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white font-extrabold text-xs cursor-pointer inline-flex items-center gap-1.5 shrink-0"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${testingGateway ? 'animate-spin' : ''}`} />
+                      <span>{testingGateway ? 'در حال تست...' : 'تست زنده اتصال درگاه'}</span>
+                    </button>
+                  </div>
+
+                  <form
+                    onSubmit={handleSavePublicGatewayEndpoints}
+                    className="grid grid-cols-1 md:grid-cols-2 gap-3"
+                  >
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-bold text-slate-300">
+                        آدرس عمومی سرور/ورکر پرداخت (غیرمحرمانه — HTTPS)
+                      </label>
+                      <input
+                        type="url"
+                        dir="ltr"
+                        value={gatewayApiInput}
+                        onChange={(e) => setGatewayApiInput(e.target.value)}
+                        placeholder="https://pashalan-bale-payment.yourname.workers.dev"
+                        className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-mono text-white focus:outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-bold text-slate-300">
+                        یا لینک عمومی صفحه پرداخت پذیرنده (ble.ir / zarinp.al / zibal.ir)
+                      </label>
+                      <input
+                        type="url"
+                        dir="ltr"
+                        value={directPayInput}
+                        onChange={(e) => setDirectPayInput(e.target.value)}
+                        placeholder="https://ble.ir/your-merchant-pay-link"
+                        className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-mono text-white focus:outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                    <div className="md:col-span-2 flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <span className="text-[11px] text-slate-400">
+                        برای فعال‌سازی همگانی روی <code dir="ltr" className="font-mono text-slate-200">pashalan.ir</code>، همین آدرس عمومی را در <code dir="ltr" className="font-mono text-emerald-300">VITE_API_BASE_URL</code> یا <code dir="ltr" className="font-mono text-emerald-300">VITE_DIRECT_PAY_URL</code> گیت‌هاب ثبت کنید.
+                      </span>
+                      <button
+                        type="submit"
+                        className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs cursor-pointer"
+                      >
+                        ذخیره آدرس اتصال در این مرورگر
+                      </button>
+                    </div>
+                  </form>
+
+                  {gatewayTestResult && (
+                    <div
+                      className={`p-3.5 rounded-xl border text-xs space-y-1.5 ${
+                        gatewayTestResult.ok
+                          ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
+                          : 'bg-amber-500/10 border-amber-500/30 text-amber-200'
+                      }`}
+                    >
+                      <div className="font-extrabold">{gatewayTestResult.message}</div>
+                      {gatewayTestResult.mode && (
+                        <div dir="ltr" className="font-mono text-[11px] opacity-85">
+                          mode: {gatewayTestResult.mode} | wallet:{' '}
+                          {gatewayTestResult.hasWalletToken ? 'OK' : 'MISSING'} | bot:{' '}
+                          {gatewayTestResult.hasBotToken ? 'OK' : 'MISSING'} | webhook:{' '}
+                          {gatewayTestResult.hasWebhookSecret ? 'OK' : 'MISSING'}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="p-3.5 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-slate-200">
+                        دستور ثبت امن کلیدهای محرمانه در Cloudflare Worker Secrets (خارج از کد و مرورگر):
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const cmd =
+                            'cd workers && npx wrangler secret put BALE_WALLET_TOKEN && npx wrangler secret put BALE_BOT_TOKEN && npx wrangler secret put BALE_ADMIN_CHAT_ID && npx wrangler secret put BALE_WEBHOOK_SECRET && npx wrangler secret put SIGNING_SECRET && npx wrangler deploy';
+                          navigator.clipboard?.writeText(cmd).catch(() => {});
+                          setCopiedCli(true);
+                          setTimeout(() => setCopiedCli(false), 2000);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200 cursor-pointer inline-flex items-center gap-1"
+                      >
+                        {copiedCli ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                        <span>{copiedCli ? 'کپی شد' : 'کپی دستور'}</span>
+                      </button>
+                    </div>
+                    <pre
+                      dir="ltr"
+                      className="text-[11px] font-mono text-emerald-300 overflow-x-auto leading-relaxed"
+                    >
+{`npx wrangler secret put BALE_WALLET_TOKEN
+npx wrangler secret put BALE_BOT_TOKEN
+npx wrangler secret put BALE_ADMIN_CHAT_ID
+npx wrangler secret put BALE_WEBHOOK_SECRET
+npx wrangler secret put SIGNING_SECRET
+npx wrangler deploy`}
+                    </pre>
                   </div>
                 </div>
 

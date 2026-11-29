@@ -10,7 +10,112 @@ const STORAGE_KEYS = {
   PLUGIN_OVERRIDES: 'pashalan_static_plugins_v1',
   COUPONS: 'pashalan_static_coupons_v1',
   ADMIN_PASS: 'pashalan_static_admin_pass_v1',
+  PUBLIC_GATEWAY_ENDPOINTS: 'pashalan_public_gateway_endpoints_v1',
 };
+
+const ALLOWED_DIRECT_PAY_HOSTS = [
+  'ble.ir',
+  'bale.ai',
+  'zarinpal.com',
+  'zarinp.al',
+  'zibal.ir',
+  'idpay.ir',
+  'shaparak.ir',
+  'nextpay.org',
+];
+
+export function validatePublicPaymentApiBase(raw: string): string | null {
+  const trimmed = raw.trim().replace(/\/+$/, '');
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') return null;
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '::1' ||
+      host.startsWith('10.') ||
+      host.startsWith('192.168.') ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+      host.startsWith('169.254.')
+    ) {
+      return null;
+    }
+    return `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}`;
+  } catch {
+    return null;
+  }
+}
+
+export function validatePublicDirectPayUrl(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') return null;
+    const host = parsed.hostname.toLowerCase();
+    const isAllowed = ALLOWED_DIRECT_PAY_HOSTS.some(
+      (h) => host === h || host.endsWith('.' + h)
+    );
+    return isAllowed ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function getPublicGatewayEndpoints(): {
+  apiBaseUrl: string;
+  directPayUrl: string;
+} {
+  const saved = readJson<{ apiBaseUrl?: string; directPayUrl?: string }>(
+    STORAGE_KEYS.PUBLIC_GATEWAY_ENDPOINTS,
+    {}
+  );
+  const envApi = validatePublicPaymentApiBase(
+    String((import.meta as any).env?.VITE_API_BASE_URL || '')
+  );
+  const envDirect = validatePublicDirectPayUrl(
+    String((import.meta as any).env?.VITE_DIRECT_PAY_URL || '')
+  );
+  return {
+    apiBaseUrl: validatePublicPaymentApiBase(saved.apiBaseUrl || '') || envApi || '',
+    directPayUrl: validatePublicDirectPayUrl(saved.directPayUrl || '') || envDirect || '',
+  };
+}
+
+export function savePublicGatewayEndpoints(input: {
+  apiBaseUrl: string;
+  directPayUrl: string;
+}): { ok: boolean; error?: string; apiBaseUrl: string; directPayUrl: string } {
+  const rawApi = input.apiBaseUrl.trim();
+  const rawDirect = input.directPayUrl.trim();
+  const safeApi = rawApi ? validatePublicPaymentApiBase(rawApi) : '';
+  const safeDirect = rawDirect ? validatePublicDirectPayUrl(rawDirect) : '';
+
+  if (rawApi && !safeApi) {
+    return {
+      ok: false,
+      error: 'آدرس سرور پرداخت باید با https:// و روی دامنه عمومی معتبر (مثل workers.dev یا api.pashalan.ir) باشد.',
+      apiBaseUrl: '',
+      directPayUrl: '',
+    };
+  }
+  if (rawDirect && !safeDirect) {
+    return {
+      ok: false,
+      error: 'لینک پرداخت مستقیم فقط از دامنه‌های رسمی پرداخت ایران (ble.ir، zarinp.al، zibal.ir، idpay.ir) مجاز است.',
+      apiBaseUrl: '',
+      directPayUrl: '',
+    };
+  }
+
+  writeJson(STORAGE_KEYS.PUBLIC_GATEWAY_ENDPOINTS, {
+    apiBaseUrl: safeApi || '',
+    directPayUrl: safeDirect || '',
+  });
+  return { ok: true, apiBaseUrl: safeApi || '', directPayUrl: safeDirect || '' };
+}
 
 const DEFAULT_COUPONS = [
   { code: 'PASHA1405', percent: 10, description: 'تخفیف ویژه راه‌اندازی ۱۴۰۵ (۱۰٪)', active: true },
@@ -332,7 +437,21 @@ async function handleStaticApiRequest(
     });
   }
 
-  // 7. Bale Payment Create & Verify (Static Proforma Direct Mode — Zero Network Errors)
+  // 7. Bale Payment Status, Create & Verify (Direct Gateway URL if configured, otherwise honest coordination fallback)
+  if (pathname === '/api/payment/bale/status' && upperMethod === 'GET') {
+    const endpoints = getPublicGatewayEndpoints();
+    return makeJsonResponse({
+      ok: true,
+      gateway: 'بله (کیف‌پول و درگاه پرداخت پیام‌رسان بله)',
+      endpoint: endpoints.apiBaseUrl || 'https://tapi.bale.ai',
+      mode: endpoints.directPayUrl ? 'direct-gateway-link' : 'static-awaiting-gateway',
+      hasWalletToken: false,
+      hasBotToken: false,
+      hasAdminChatId: false,
+      hasWebhookSecret: false,
+    });
+  }
+
   if (pathname === '/api/payment/bale/create' && upperMethod === 'POST') {
     const txId = `PSH-PAY-${Date.now().toString().slice(-6)}`;
     const amountToman = Number(body.amountToman) || 0;
@@ -340,15 +459,35 @@ async function handleStaticApiRequest(
     const whatsappMsg = encodeURIComponent(
       `سلام، سفارش جدید در پاشالان ثبت کردم:\nشناسه فاکتور: ${txId}\nنام: ${body.clientName || ''}\nتلفن: ${body.phone || ''}\nعنوان: ${body.orderTitle || ''}\nدامنه: ${body.domainName || ''}\nمبلغ: ${amountToman.toLocaleString('fa-IR')} تومان`
     );
+
+    const { directPayUrl: safeDirectPayUrl } = getPublicGatewayEndpoints();
+
+    if (safeDirectPayUrl) {
+      return makeJsonResponse({
+        ok: true,
+        transactionId: txId,
+        signature: `direct-gateway-${txId}`,
+        amountToman,
+        amountRial,
+        mode: 'direct-gateway-link',
+        invoiceLink: safeDirectPayUrl,
+        whatsappFallbackUrl: `https://wa.me/989197254078?text=${whatsappMsg}`,
+        message:
+          'درگاه پرداخت آنلاین آماده است. روی دکمه انتقال به درگاه کلیک کنید تا به صفحه رسمی پرداخت هدایت شوید.',
+      });
+    }
+
     return makeJsonResponse({
       ok: true,
       transactionId: txId,
       signature: `static-verified-${txId}`,
+      amountToman,
       amountRial,
-      mode: 'direct-coordination',
-      invoiceLink: `https://wa.me/989197254078?text=${whatsappMsg}`,
+      mode: 'static-awaiting-gateway',
+      invoiceLink: null,
+      whatsappFallbackUrl: `https://wa.me/989197254078?text=${whatsappMsg}`,
       message:
-        'سفارش شما ثبت شد؛ برای پرداخت نهایی یا هماهنگی آنی می‌توانید روی دکمه تایید نهایی و ارسال به واتساپ یا آیکون تماس فوری کلیک کنید.',
+        'اتصال مستقیم سرور درگاه بله هنوز با توکن پذیرنده فعال نشده است؛ می‌توانید سفارش خود را با کد رهگیری ثبت کنید یا از طریق واتساپ/تماس مستقیم، لینک پرداخت فوری دریافت نمایید.',
     });
   }
 
@@ -611,9 +750,10 @@ export function installStaticSafeFetchBridge(): void {
       (typeof input !== 'string' && !(input instanceof URL) ? input.method : 'GET') ||
       'GET';
 
-    if (externalApiBase) {
+    const activeExternalApiBase = getPublicGatewayEndpoints().apiBaseUrl;
+    if (activeExternalApiBase) {
       try {
-        const res = await rawFetch(`${externalApiBase}${urlStr}`, init);
+        const res = await rawFetch(`${activeExternalApiBase}${urlStr}`, init);
         const ct = res.headers.get('content-type') || '';
         if (ct.includes('application/json')) return res;
       } catch {

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   X,
   ShoppingCart,
@@ -25,6 +25,32 @@ export interface CartOrderItem {
   deliveryLabel?: string;
 }
 
+const ALLOWED_PAYMENT_GATEWAY_HOSTS = [
+  'ble.ir',
+  'bale.ai',
+  'zarinpal.com',
+  'zarinp.al',
+  'zibal.ir',
+  'idpay.ir',
+  'shaparak.ir',
+  'nextpay.org',
+];
+
+function getSafePaymentGatewayUrl(raw?: string | null): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol !== 'https:') return null;
+    const host = parsed.hostname.toLowerCase();
+    const isAllowed = ALLOWED_PAYMENT_GATEWAY_HOSTS.some(
+      (allowed) => host === allowed || host.endsWith('.' + allowed)
+    );
+    return isAllowed ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 interface ShoppingCartDrawerProps {
   isOpen: boolean;
   onClose: () => void;
@@ -35,6 +61,9 @@ interface ShoppingCartDrawerProps {
   userBonusToman: number;
   defaultClientName?: string;
   defaultPhone?: string;
+  defaultDomain?: string;
+  autoOpenGateway?: boolean;
+  onConsumedAutoGateway?: () => void;
   onCheckoutComplete: (orderData: {
     clientName: string;
     phone: string;
@@ -55,6 +84,9 @@ export const ShoppingCartDrawer: React.FC<ShoppingCartDrawerProps> = ({
   userBonusToman,
   defaultClientName = '',
   defaultPhone = '',
+  defaultDomain = '',
+  autoOpenGateway = false,
+  onConsumedAutoGateway,
   onCheckoutComplete,
 }) => {
   const [paymentMethod, setPaymentMethod] = useState<
@@ -66,7 +98,7 @@ export const ShoppingCartDrawer: React.FC<ShoppingCartDrawerProps> = ({
 
   const [clientName, setClientName] = useState<string>(defaultClientName);
   const [phone, setPhone] = useState<string>(defaultPhone);
-  const [preferredDomain, setPreferredDomain] = useState<string>('');
+  const [preferredDomain, setPreferredDomain] = useState<string>(defaultDomain);
   const [notes, setNotes] = useState<string>('');
   const [formError, setFormError] = useState<string | null>(null);
   const [checkoutStep, setCheckoutStep] = useState<'cart' | 'gateway' | 'done'>(
@@ -83,6 +115,7 @@ export const ShoppingCartDrawer: React.FC<ShoppingCartDrawerProps> = ({
     amountRial: number;
     mode: string;
     invoiceLink: string | null;
+    whatsappFallbackUrl?: string | null;
     message: string;
   } | null>(null);
   const [trackingCode, setTrackingCode] = useState<string | null>(null);
@@ -187,7 +220,17 @@ export const ShoppingCartDrawer: React.FC<ShoppingCartDrawerProps> = ({
     });
   };
 
-  const initiateBaleTransaction = async () => {
+  const initiateBaleTransaction = async (override?: {
+    name?: string;
+    phone?: string;
+    domain?: string;
+  }) => {
+    const activeName = (override?.name ?? clientName).trim();
+    const activePhone = (override?.phone ?? phone).replace(/\s+/g, '');
+    const activeDomain =
+      (override?.domain ?? preferredDomain).trim() ||
+      (hasComPackage ? 'yourbrand.com' : 'yourbrand.ir');
+
     setBaleLoading(true);
     setBaleError(null);
     try {
@@ -195,11 +238,9 @@ export const ShoppingCartDrawer: React.FC<ShoppingCartDrawerProps> = ({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          clientName: clientName.trim(),
-          phone: phone.replace(/\s+/g, ''),
-          domainName:
-            preferredDomain.trim() ||
-            (hasComPackage ? 'yourbrand.com' : 'yourbrand.ir'),
+          clientName: activeName,
+          phone: activePhone,
+          domainName: activeDomain,
           orderTitle:
             items.length === 1
               ? items[0].title
@@ -211,12 +252,18 @@ export const ShoppingCartDrawer: React.FC<ShoppingCartDrawerProps> = ({
       if (!resp.ok || !data.ok) {
         setBaleError(data.error || 'خطا در اتصال به درگاه پرداخت بله.');
       } else {
+        const safeGatewayUrl = getSafePaymentGatewayUrl(data.invoiceLink);
         setBaleTx({
           transactionId: data.transactionId,
           signature: data.signature,
           amountRial: data.amountRial,
           mode: data.mode,
-          invoiceLink: data.invoiceLink,
+          invoiceLink: safeGatewayUrl,
+          whatsappFallbackUrl:
+            typeof data.whatsappFallbackUrl === 'string' &&
+            data.whatsappFallbackUrl.startsWith('https://wa.me/')
+              ? data.whatsappFallbackUrl
+              : null,
           message: data.message,
         });
       }
@@ -226,6 +273,23 @@ export const ShoppingCartDrawer: React.FC<ShoppingCartDrawerProps> = ({
       setBaleLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (!isOpen || !autoOpenGateway) return;
+    if (defaultClientName) setClientName(defaultClientName);
+    if (defaultPhone) setPhone(defaultPhone);
+    if (defaultDomain) setPreferredDomain(defaultDomain);
+    if (items.length > 0 && finalTotalToman > 0) {
+      setCheckoutStep('gateway');
+      setBaleTx(null);
+      void initiateBaleTransaction({
+        name: defaultClientName || clientName,
+        phone: defaultPhone || phone,
+        domain: defaultDomain || preferredDomain,
+      });
+    }
+    onConsumedAutoGateway?.();
+  }, [isOpen, autoOpenGateway]);
 
   const handleProceedToPayment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -259,6 +323,8 @@ export const ShoppingCartDrawer: React.FC<ShoppingCartDrawerProps> = ({
           body: JSON.stringify({
             transactionId: baleTx.transactionId,
             signature: baleTx.signature,
+            phone: phone.replace(/\s+/g, ''),
+            amountRial: baleTx.amountRial,
           }),
         });
         const data = await resp.json();
@@ -529,19 +595,35 @@ export const ShoppingCartDrawer: React.FC<ShoppingCartDrawerProps> = ({
               </div>
 
               {selectedGateway === 'bale' && baleTx && (
-                <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 space-y-2">
-                  <div className="font-bold">{baleTx.message}</div>
-                  {baleTx.invoiceLink && (
+                <div
+                  className={`p-3.5 rounded-2xl border text-xs space-y-2.5 ${
+                    baleTx.invoiceLink
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                      : 'bg-amber-50 border-amber-200 text-amber-950'
+                  }`}
+                >
+                  <div className="font-bold leading-relaxed">{baleTx.message}</div>
+                  {baleTx.invoiceLink ? (
                     <a
                       href={baleTx.invoiceLink}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-bold text-xs"
+                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm shadow-sm transition-colors"
                     >
-                      <span>باز کردن لینک رسمی فاکتور در بله (ble.ir)</span>
+                      <span>ورود مستقیم به صفحه رسمی پرداخت بله (ble.ir)</span>
+                      <ArrowUpLeft className="w-4 h-4" />
+                    </a>
+                  ) : baleTx.whatsappFallbackUrl ? (
+                    <a
+                      href={baleTx.whatsappFallbackUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition-colors"
+                    >
+                      <span>دریافت لینک پرداخت فوری از کارشناس در واتساپ</span>
                       <ArrowUpLeft className="w-3.5 h-3.5" />
                     </a>
-                  )}
+                  ) : null}
                 </div>
               )}
 

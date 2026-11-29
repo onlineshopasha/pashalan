@@ -1,0 +1,10 @@
+name = "pashalan-bale-payment"
+main = "bale-payment-worker.ts"
+compatibility_date = "2025-02-01"
+
+# Configure private Bale credentials safely via Cloudflare Secrets (never commit values):
+#   npx wrangler secret put BALE_WALLET_TOKEN
+#   npx wrangler secret put BALE_BOT_TOKEN
+#   npx wrangler secret put BALE_ADMIN_CHAT_ID
+#   npx wrangler secret put BALE_WEBHOOK_SECRET
+#   npx wrangler secret put SIGNING_SECRET

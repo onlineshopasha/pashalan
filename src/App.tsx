@@ -135,6 +135,12 @@ export default function App() {
     }
   });
   const [cartOpen, setCartOpen] = useState<boolean>(false);
+  const [quickPayDraft, setQuickPayDraft] = useState<{
+    clientName: string;
+    phone: string;
+    domainName: string;
+    autoGateway: boolean;
+  } | null>(null);
   const [cartToast, setCartToast] = useState<string | null>(null);
   const [adminOpen, setAdminOpen] = useState<boolean>(false);
   const [pluginsRefreshNonce, setPluginsRefreshNonce] = useState<number>(0);
@@ -2448,8 +2454,13 @@ export default function App() {
             onClearCart={() => setCartItems([])}
             onAddComPackage={toggleComPackageInCart}
             userBonusToman={loggedInUser?.walletBonusToman || 0}
-            defaultClientName={loggedInUser?.fullName || ''}
-            defaultPhone={loggedInUser?.phone || ''}
+            defaultClientName={quickPayDraft?.clientName || loggedInUser?.fullName || ''}
+            defaultPhone={quickPayDraft?.phone || loggedInUser?.phone || ''}
+            defaultDomain={quickPayDraft?.domainName || ''}
+            autoOpenGateway={Boolean(quickPayDraft?.autoGateway)}
+            onConsumedAutoGateway={() =>
+              setQuickPayDraft((prev) => (prev ? { ...prev, autoGateway: false } : null))
+            }
             onCheckoutComplete={handleOrderCreated}
           />
         </Suspense>
@@ -2496,6 +2507,26 @@ export default function App() {
             customServicePrice={customServicePrice}
             orderMode={pricingMode}
             onOrderCreated={handleOrderCreated}
+            onPayOnline={(orderData) => {
+              const itemId = `quick-${Date.now()}`;
+              setCartItems((prev) => [
+                {
+                  id: itemId,
+                  title: orderData.title,
+                  categoryLabel: orderData.categoryLabel,
+                  priceToman: orderData.priceToman,
+                },
+                ...prev.filter((i) => i.title !== orderData.title),
+              ]);
+              setQuickPayDraft({
+                clientName: orderData.clientName,
+                phone: orderData.phone,
+                domainName: orderData.domainName,
+                autoGateway: true,
+              });
+              setOrderModalOpen(false);
+              setCartOpen(true);
+            }}
           />
         </Suspense>
       )}
