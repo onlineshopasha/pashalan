@@ -249,20 +249,14 @@
             } catch (e) {}
           });
 
-          // Classic non-module fallback loader (tries root-level /pashalan-bundle-*.js outside /assets/)
+          // Recover ONLY if the primary /assets/ script actually emits a load error (never compete with an active slow download!)
           var recoverApp = function () {
             if (window.__pashalanFallbackLoaded || window.__pashalanMounted || isDevMode) return;
             window.__pashalanFallbackLoaded = true;
             var fallbackJsUrl =
-              backupJs.indexOf('__PASHALAN') === -1 ? backupJs : '/pashalan-bundle.js';
-            var fallbackCssUrl =
-              primaryCss.indexOf('__PASHALAN') === -1 ? primaryCss : '/pashalan-style.css';
-            var l = document.createElement('link');
-            l.rel = 'stylesheet';
-            l.href = fallbackCssUrl;
-            document.head.appendChild(l);
+              backupJs.indexOf('__PASHALAN') === -1 ? backupJs : '/assets/pashalan-v2.js';
             var s = document.createElement('script');
-            s.defer = true;
+            s.type = 'module';
             s.src = fallbackJsUrl;
             s.onerror = function () {
               window.__pashalanErrors.push('BACKUP_LOAD_FAIL: ' + fallbackJsUrl);
@@ -276,21 +270,16 @@
               var t = ev && ev.target;
               if (
                 t &&
-                ((t.tagName === 'SCRIPT' && t.src && t.src.indexOf('/assets/') !== -1) ||
-                  (t.tagName === 'LINK' && t.href && t.href.indexOf('/assets/') !== -1))
+                t.tagName === 'SCRIPT' &&
+                t.src &&
+                t.src.indexOf('/assets/') !== -1
               ) {
-                window.__pashalanErrors.push('ASSET_FAIL: ' + (t.src || t.href));
+                window.__pashalanErrors.push('ASSET_FAIL: ' + t.src);
                 recoverApp();
               }
             },
             true
           );
-
-          setTimeout(function () {
-            if (!window.__pashalanMounted && !isDevMode) {
-              recoverApp();
-            }
-          }, 4000);
 
           setTimeout(function () {
             if (window.__pashalanMounted || isDevMode) return;
@@ -306,34 +295,33 @@
                 document.body.appendChild(box);
               }
               var errText = (window.__pashalanErrors || []).slice(0, 3).join(' | ') || 'none';
-              var uaShort = (navigator.userAgent || '').slice(0, 90);
               box.innerHTML =
-                '<div style="font-weight:900;color:#38BDF8;margin-bottom:4px;">بارگذاری نسخه کامل سایت با اختلال اینترنت مواجه شد</div>' +
+                '<div style="font-weight:900;color:#38BDF8;margin-bottom:4px;">اینترنت فعلی در دانلود فایل‌های برنامه تاخیر دارد</div>' +
                 '<div style="color:#CBD5E1;font-family:monospace;font-size:11px;direction:ltr;text-align:left;word-break:break-all;margin-bottom:8px;">' +
-                'NET: ' + netInfo + ' | ERR: ' + errText + ' | UA: ' + uaShort +
+                'NET: ' + netInfo + ' | ERR: ' + errText +
                 '</div>' +
                 '<button onclick="window.location.reload()" style="background:#2563EB;color:#fff;border:none;border-radius:10px;padding:8px 14px;font-weight:800;cursor:pointer;">تلاش مجدد برای باز کردن سایت</button>';
             };
             try {
               var probeUrl =
-                primaryJs.indexOf('__PASHALAN') === -1 ? primaryJs : '/pashalan-bundle.js';
+                primaryJs.indexOf('__PASHALAN') === -1 ? primaryJs : '/assets/pashalan-v2.js';
               var xhr = new XMLHttpRequest();
-              xhr.open('GET', probeUrl, true);
-              xhr.timeout = 6000;
+              xhr.open('HEAD', probeUrl, true);
+              xhr.timeout = 8000;
               xhr.onload = function () {
-                showDiag('HTTP ' + xhr.status + ' (' + (xhr.responseText || '').length + ' bytes)');
+                showDiag('HEAD ' + xhr.status + ' (' + (xhr.getResponseHeader('x-cache') || 'no-cache-hdr') + ')');
               };
               xhr.onerror = function () {
-                showDiag('XHR_NETWORK_ERROR');
+                showDiag('HEAD_NETWORK_ERROR');
               };
               xhr.ontimeout = function () {
-                showDiag('XHR_TIMEOUT_6S');
+                showDiag('HEAD_TIMEOUT_8S');
               };
               xhr.send();
             } catch (e) {
               showDiag('PROBE_EXC: ' + e);
             }
-          }, 9000);
+          }, 18000);
         } catch (e) {}
       })();
     </script>

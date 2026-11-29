@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, Suspense } from 'react';
+import React, { useState, useMemo, useEffect, Suspense, lazy } from 'react';
 import {
   Search,
   Check,
@@ -64,18 +64,44 @@ import {
   applyDynamicSeoMetadata,
 } from './utils/seoManager';
 
-import { CostCalculatorSection } from './components/CostCalculatorSection';
-import { KnowledgeFaqSection } from './components/KnowledgeFaqSection';
-import { AiGrowthToolsStudio } from './components/AiGrowthToolsStudio';
-import { ShoppingCartDrawer } from './components/ShoppingCartDrawer';
-import { QuickOrderModal } from './components/QuickOrderModal';
-import { LiveSandboxModal } from './components/LiveSandboxModal';
-import { ToolsHubPage } from './components/ToolsHubPage';
-import { PluginDetailPage } from './components/PluginDetailPage';
-import { ContactPage } from './components/ContactPage';
-import { AdminPanelModal } from './components/AdminPanelModal';
-import { InstagramPillarArticleView } from './components/InstagramPillarArticleView';
-import { ReelsPromoStudio } from './components/ReelsPromoStudio';
+const CostCalculatorSection = lazy(() =>
+  import('./components/CostCalculatorSection').then((m) => ({ default: m.CostCalculatorSection }))
+);
+const KnowledgeFaqSection = lazy(() =>
+  import('./components/KnowledgeFaqSection').then((m) => ({ default: m.KnowledgeFaqSection }))
+);
+const AiGrowthToolsStudio = lazy(() =>
+  import('./components/AiGrowthToolsStudio').then((m) => ({ default: m.AiGrowthToolsStudio }))
+);
+const ShoppingCartDrawer = lazy(() =>
+  import('./components/ShoppingCartDrawer').then((m) => ({ default: m.ShoppingCartDrawer }))
+);
+const QuickOrderModal = lazy(() =>
+  import('./components/QuickOrderModal').then((m) => ({ default: m.QuickOrderModal }))
+);
+const LiveSandboxModal = lazy(() =>
+  import('./components/LiveSandboxModal').then((m) => ({ default: m.LiveSandboxModal }))
+);
+const ToolsHubPage = lazy(() =>
+  import('./components/ToolsHubPage').then((m) => ({ default: m.ToolsHubPage }))
+);
+const PluginDetailPage = lazy(() =>
+  import('./components/PluginDetailPage').then((m) => ({ default: m.PluginDetailPage }))
+);
+const ContactPage = lazy(() =>
+  import('./components/ContactPage').then((m) => ({ default: m.ContactPage }))
+);
+const AdminPanelModal = lazy(() =>
+  import('./components/AdminPanelModal').then((m) => ({ default: m.AdminPanelModal }))
+);
+const InstagramPillarArticleView = lazy(() =>
+  import('./components/InstagramPillarArticleView').then((m) => ({
+    default: m.InstagramPillarArticleView,
+  }))
+);
+const ReelsPromoStudio = lazy(() =>
+  import('./components/ReelsPromoStudio').then((m) => ({ default: m.ReelsPromoStudio }))
+);
 export type ActivePageView =
   | 'home'
   | 'templates'
@@ -1942,32 +1968,40 @@ export default function App() {
             {selectedBlogArticle ? (
               selectedBlogArticle.slug ===
               'convert-instagram-followers-to-website-buyers' ? (
-                <InstagramPillarArticleView
-                  article={selectedBlogArticle}
-                  onBack={() => navigateToPage('blog')}
-                  onPreviewConvertedShop={({
-                    brandName,
-                    accentColor,
-                    category,
-                    templateIndex,
-                  }) => {
-                    const list = SHELF_TEMPLATES_BY_CATEGORY[category] || [];
-                    const kit =
-                      list[templateIndex % Math.max(1, list.length)] ||
-                      SHELF_TEMPLATES_BY_CATEGORY['ecommerce-shop'][0];
-                    if (kit) {
-                      setCustomBrandName(brandName);
-                      setCustomBrandColor(accentColor);
-                      setLivePreviewTab('live-site');
-                      setLivePreviewKit(kit);
-                    }
-                  }}
-                  onOrderComPackage={() => {
-                    toggleComPackageInCart();
-                    setCartOpen(true);
-                  }}
-                  onGoToTemplates={() => navigateToPage('templates')}
-                />
+                <Suspense
+                  fallback={
+                    <div className="py-20 text-center text-xs font-bold text-slate-500">
+                      در حال بارگذاری راهنمای جامع تبدیل پیج اینستاگرام به سایت...
+                    </div>
+                  }
+                >
+                  <InstagramPillarArticleView
+                    article={selectedBlogArticle}
+                    onBack={() => navigateToPage('blog')}
+                    onPreviewConvertedShop={({
+                      brandName,
+                      accentColor,
+                      category,
+                      templateIndex,
+                    }) => {
+                      const list = SHELF_TEMPLATES_BY_CATEGORY[category] || [];
+                      const kit =
+                        list[templateIndex % Math.max(1, list.length)] ||
+                        SHELF_TEMPLATES_BY_CATEGORY['ecommerce-shop'][0];
+                      if (kit) {
+                        setCustomBrandName(brandName);
+                        setCustomBrandColor(accentColor);
+                        setLivePreviewTab('live-site');
+                        setLivePreviewKit(kit);
+                      }
+                    }}
+                    onOrderComPackage={() => {
+                      toggleComPackageInCart();
+                      setCartOpen(true);
+                    }}
+                    onGoToTemplates={() => navigateToPage('templates')}
+                  />
+                </Suspense>
               ) : (
                 <section className="w-full py-10 sm:py-14 bg-[#F8FAFC]">
                   <div className="w-full max-w-4xl mx-auto px-4 sm:px-8">
@@ -2182,7 +2216,15 @@ export default function App() {
           </section>
         )}
         {activePage === 'reels-promo' && (
-          <ReelsPromoStudio onBackHome={() => navigateToPage('home')} />
+          <Suspense
+            fallback={
+              <div className="py-20 text-center text-xs font-bold text-slate-500">
+                در حال بارگذاری استودیو ریلز پاشالان...
+              </div>
+            }
+          >
+            <ReelsPromoStudio onBackHome={() => navigateToPage('home')} />
+          </Suspense>
         )}
         {/* =================================================================== */}
         {/* PAGE 8: DEDICATED TOOLS HUB (FREE LIVE TOOLS + 14 PLUGINS)          */}

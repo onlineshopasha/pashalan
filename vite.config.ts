@@ -1,6 +1,5 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import esbuild from 'esbuild';
 import fs from 'fs';
 import path from 'path';
 import { defineConfig } from 'vite';
@@ -19,72 +18,50 @@ function githubPagesSpaFallbackPlugin() {
         fs.writeFileSync(noJekyllFile, '');
       }
 
-      // Permanent anti-white-screen & universal browser compatibility pipeline:
-      // 1. Single self-contained classic ES2015 IIFE bundle (ZERO type="module", ZERO ES2020 ?. / ??,
-      //    ZERO multi-chunk import graph, ZERO CORS/crossorigin requirements).
-      // 2. Loaded via classic <script defer src="/assets/pashalan-core-<hash>.js"></script> at end of <body>
-      //    so it runs on 100% of browsers (Chrome 51+, Safari 10+, iOS 10+, Android WebView, Firefox 54+).
-      // 3. Also copied to /pashalan-bundle.js (root path outside /assets/) + all historical hashes.
+      // Ultra-lightweight code-split delivery optimized for Iranian mobile connections:
+      // 1. Real React.lazy route/modal code splitting cuts initial home JS download in half.
+      // 2. Strips same-origin crossorigin attributes and copies main entry JS/CSS to all historical aliases
+      //    (fixing the CSS regex so it ONLY matches real <link rel="stylesheet"> tags).
       if (fs.existsSync(assetsDir) && fs.existsSync(indexHtml)) {
         let htmlContent = fs.readFileSync(indexHtml, 'utf8');
 
-        const jsMatch = htmlContent.match(/\/assets\/([A-Za-z0-9_.-]+\.js)/);
-        const cssMatch = htmlContent.match(/\/assets\/([A-Za-z0-9_.-]+\.css)/);
+        const jsTagMatch = htmlContent.match(
+          /<script[^>]*src="\/assets\/([A-Za-z0-9_.-]+\.js)"[^>]*>/
+        );
+        const cssTagMatch = htmlContent.match(
+          /<link[^>]*rel="stylesheet"[^>]*href="\/assets\/([A-Za-z0-9_.-]+\.css)"[^>]*>/
+        );
         const filesInAssets = fs.readdirSync(assetsDir);
         const mainJs =
-          (jsMatch && jsMatch[1]) ||
-          filesInAssets.find((f) => f.startsWith('pashalan-core-') && f.endsWith('.js')) ||
+          (jsTagMatch && jsTagMatch[1]) ||
           filesInAssets.find((f) => f.startsWith('index-') && f.endsWith('.js')) ||
           null;
         const mainCss =
-          (cssMatch && cssMatch[1]) ||
+          (cssTagMatch && cssTagMatch[1]) ||
           filesInAssets.find((f) => f.startsWith('index-') && f.endsWith('.css')) ||
           null;
 
         const buildStamp = Date.now().toString(36);
-
-        // Downlevel the single IIFE bundle strictly to ES2015 via esbuild so ZERO optional chaining (?.)
-        // or nullish coalescing (??) or ES2020+ syntax remains anywhere in the production JS.
-        if (mainJs) {
-          const srcJs = path.join(assetsDir, mainJs);
-          if (fs.existsSync(srcJs)) {
-            const rawJs = fs.readFileSync(srcJs, 'utf8');
-            const transformed = esbuild.transformSync(rawJs, {
-              loader: 'js',
-              target: 'es2017',
-              charset: 'utf8',
-              minify: true,
-              legalComments: 'none',
-            });
-            fs.writeFileSync(srcJs, transformed.code, 'utf8');
-          }
-        }
-
-        // Convert <script type="module" ...> in <head> into a classic <script defer> at the end of <body>
-        // and strip same-origin crossorigin attributes + modulepreload links.
-        htmlContent = htmlContent
-          .replace(/\s*<script[^>]*src="\/assets\/[^"]+\.js"[^>]*><\/script>/g, '')
-          .replace(/\s*<link[^>]*rel="modulepreload"[^>]*>/g, '')
-          .replace(
-            /<link rel="stylesheet" crossorigin href="\/assets\//g,
-            '<link rel="stylesheet" href="/assets/'
-          );
-
         const primaryJsPath = mainJs ? `/assets/${mainJs}` : '/assets/pashalan-v2.js';
-        const backupJsPath = `/pashalan-bundle-${buildStamp}.js`;
+        const backupJsPath = `/assets/pashalan-v2.js?v=${buildStamp}`;
         const primaryCssPath = mainCss ? `/assets/${mainCss}` : '/assets/pashalan-v2.css';
 
         htmlContent = htmlContent
+          .replace(
+            /<script type="module" crossorigin src="\/assets\//g,
+            '<script type="module" src="/assets/'
+          )
+          .replace(
+            /<link rel="modulepreload" crossorigin href="\/assets\//g,
+            '<link rel="modulepreload" href="/assets/'
+          )
+          .replace(
+            /<link rel="stylesheet" crossorigin href="\/assets\//g,
+            '<link rel="stylesheet" href="/assets/'
+          )
           .replace('__PASHALAN_PRIMARY_JS__', primaryJsPath)
           .replace('__PASHALAN_BACKUP_JS__', backupJsPath)
           .replace('__PASHALAN_PRIMARY_CSS__', primaryCssPath);
-
-        if (mainJs) {
-          htmlContent = htmlContent.replace(
-            '</body>',
-            `    <script defer src="${primaryJsPath}"></script>\n  </body>`
-          );
-        }
 
         fs.writeFileSync(indexHtml, htmlContent, 'utf8');
         fs.copyFileSync(indexHtml, notFoundHtml);
@@ -94,6 +71,9 @@ function githubPagesSpaFallbackPlugin() {
           'app.js',
           'index.js',
           // Exact verified hashes from all GitHub Pages deployments (Nov 24 - Nov 28)
+          'pashalan-core-BtGTTvCN.js',
+          'pashalan-core-DjCTcZI9.js',
+          'pashalan-core-BrAbSxB7.js',
           'index-sHhbe3Nq.js',
           'index-_gK-4tGB.js',
           'index-Bv5d0zYP.js',
@@ -121,19 +101,6 @@ function githubPagesSpaFallbackPlugin() {
           'index-Bbr3Ptoe.js',
           'index-DYLn_9Uj.js',
         ];
-        const legacyVendorStubs = [
-          'rolldown-runtime.js',
-          'chunk-icons.js',
-          'chunk-react.js',
-          'chunk-content.js',
-          'chunk-catalog.js',
-          'chunk-ig.js',
-          'jsx-dev-runtime-D7BnGtkn.js',
-          'rolldown-runtime-WkwZ5CU-.js',
-          'icons-vendor-EWqu_r2r.js',
-          'react-vendor-By_yegH-.js',
-          'catalog-data-BTMONhmh.js',
-        ];
         const legacyCssNames = [
           'pashalan-v2.css',
           'app.css',
@@ -156,22 +123,12 @@ function githubPagesSpaFallbackPlugin() {
         if (mainJs) {
           const srcJs = path.join(assetsDir, mainJs);
           if (fs.existsSync(srcJs)) {
-            // Root-level copies outside /assets/ to bypass any CDN /assets/ cache or filter
-            fs.copyFileSync(srcJs, path.join(distDir, `pashalan-bundle-${buildStamp}.js`));
-            fs.copyFileSync(srcJs, path.join(distDir, 'pashalan-bundle.js'));
             for (const alias of legacyJsNames) {
               const dest = path.join(assetsDir, alias);
               if (dest !== srcJs) {
                 fs.copyFileSync(srcJs, dest);
               }
             }
-          }
-        }
-
-        for (const stub of legacyVendorStubs) {
-          const stubPath = path.join(assetsDir, stub);
-          if (!fs.existsSync(stubPath)) {
-            fs.writeFileSync(stubPath, '/* legacy stub */\n', 'utf8');
           }
         }
 
@@ -275,15 +232,51 @@ export default defineConfig(() => {
       },
     },
     build: {
-      target: 'es2017',
+      target: 'es2020',
       sourcemap: false,
-      modulePreload: false,
       rollupOptions: {
         output: {
-          format: 'iife' as const,
-          name: 'PashalanApp',
-          inlineDynamicImports: true,
-          entryFileNames: 'assets/pashalan-core-[hash].js',
+          manualChunks(id: string) {
+            if (id.includes('node_modules/react') || id.includes('node_modules/react-dom')) {
+              return 'v-react';
+            }
+            if (id.includes('node_modules/lucide-react')) {
+              return 'v-icons';
+            }
+            if (id.includes('src/data/megaTemplatesCatalog')) {
+              return 'd-templates';
+            }
+            if (id.includes('src/data/spatialCatalog')) {
+              return 'd-spatial';
+            }
+            if (id.includes('src/data/contentPagesData')) {
+              return 'd-articles';
+            }
+            if (id.includes('src/data/pluginsCatalog')) {
+              return 'd-plugins';
+            }
+            if (
+              id.includes('src/components/PashalanAiAssistant') ||
+              id.includes('src/components/DomainCheckerWidget') ||
+              id.includes('src/components/SmartPackageQuiz')
+            ) {
+              return 'u-widgets';
+            }
+            if (
+              id.includes('src/components/HeroShowcaseSlider') ||
+              id.includes('src/components/TrumpCardsSection') ||
+              id.includes('src/components/CategoryHorizontalShelf') ||
+              id.includes('src/components/ProjectTrackerSection') ||
+              id.includes('src/components/CaseStudiesSection') ||
+              id.includes('src/components/PageSeoContentBlock')
+            ) {
+              return 'u-sections';
+            }
+            if (id.includes('src/utils/')) {
+              return 'u-utils';
+            }
+            return undefined;
+          },
         },
       },
     },
