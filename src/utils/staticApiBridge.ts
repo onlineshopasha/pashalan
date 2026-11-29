@@ -661,49 +661,170 @@ async function handleStaticApiRequest(
     });
   }
 
-  // 10. Static Admin Panel Compatibility (Local Browser Storage Mode)
+  // 10. Static Admin Panel Compatibility (Salted SHA-256 Browser Auth + Full AdminOverviewData)
+  const hashAdminPass = async (plain: string, salt: string): Promise<string> => {
+    const enc = new TextEncoder();
+    const buf = await crypto.subtle.digest('SHA-256', enc.encode(`${salt}:${plain}`));
+    return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  };
+
   if (pathname === '/api/admin/auth-status') {
     const hasPass = Boolean(localStorage.getItem(STORAGE_KEYS.ADMIN_PASS));
-    return makeJsonResponse({ ok: true, initialized: hasPass, staticMode: true });
+    return makeJsonResponse({
+      ok: true,
+      envConfigured: false,
+      claimed: hasPass,
+      needsFirstRunClaim: !hasPass,
+      initialized: hasPass,
+      staticMode: true,
+    });
   }
+
   if (pathname === '/api/admin/claim' && upperMethod === 'POST') {
-    const pass = String(body.passcode || '').trim();
-    if (pass.length < 4) {
-      return makeJsonResponse({ ok: false, error: 'رمز عبور حداقل ۴ کاراکتر باشد.' }, 400);
+    if (localStorage.getItem(STORAGE_KEYS.ADMIN_PASS)) {
+      return makeJsonResponse(
+        { ok: false, error: 'رمز عبور قبلاً تنظیم شده است. از بخش ورود استفاده کنید.' },
+        409
+      );
     }
-    localStorage.setItem(STORAGE_KEYS.ADMIN_PASS, pass);
+    const pass = String(body.password ?? body.passcode ?? '').trim();
+    if (pass.length < 8) {
+      return makeJsonResponse({ ok: false, error: 'رمز عبور مدیریت باید حداقل ۸ کاراکتر باشد.' }, 400);
+    }
+    const saltBytes = new Uint8Array(12);
+    crypto.getRandomValues(saltBytes);
+    const salt = [...saltBytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+    const hash = await hashAdminPass(pass, salt);
+    localStorage.setItem(STORAGE_KEYS.ADMIN_PASS, JSON.stringify({ salt, hash }));
     return makeJsonResponse({ ok: true, token: `static-admin-${Date.now()}` });
   }
+
   if (pathname === '/api/admin/login' && upperMethod === 'POST') {
-    const saved = localStorage.getItem(STORAGE_KEYS.ADMIN_PASS);
-    const pass = String(body.passcode || '').trim();
-    if (!saved || saved === pass) {
-      if (!saved && pass.length >= 4) localStorage.setItem(STORAGE_KEYS.ADMIN_PASS, pass);
+    const savedRaw = localStorage.getItem(STORAGE_KEYS.ADMIN_PASS);
+    const pass = String(body.password ?? body.passcode ?? '').trim();
+    if (!savedRaw) {
+      return makeJsonResponse(
+        { ok: false, error: 'هنوز رمز اولیه تعیین نشده است؛ صفحه را ببندید و دوباره باز کنید.' },
+        400
+      );
+    }
+    let matched = false;
+    try {
+      const parsed = JSON.parse(savedRaw) as { salt?: string; hash?: string };
+      if (parsed?.salt && parsed?.hash) {
+        const candidate = await hashAdminPass(pass, parsed.salt);
+        matched = candidate === parsed.hash;
+      }
+    } catch {
+      // Legacy non-JSON entry compatibility
+      matched = savedRaw === pass;
+    }
+    if (matched) {
       return makeJsonResponse({ ok: true, token: `static-admin-${Date.now()}` });
     }
     return makeJsonResponse({ ok: false, error: 'رمز عبور پنل ادمین اشتباه است.' }, 401);
   }
+
   if (pathname === '/api/admin/logout') {
     return makeJsonResponse({ ok: true });
   }
+
   if (pathname === '/api/admin/overview') {
+    const orders = readJson<any[]>(STORAGE_KEYS.ORDERS, []);
+    const leads = readJson<any[]>(STORAGE_KEYS.LEADS, []);
+    const rawCoupons = readJson<any[]>(STORAGE_KEYS.COUPONS, DEFAULT_COUPONS);
+    const coupons = rawCoupons.map((c, idx) => ({
+      id: c.id || `cpn-${idx + 1}`,
+      code: c.code,
+      type: c.type || 'percent',
+      value: Number(c.value ?? c.percent ?? 10),
+      description: c.description || '',
+      active: c.active !== false,
+      usedCount: Number(c.usedCount || 0),
+    }));
+    const plugins = getMergedPlugins().map((p) => ({
+      id: p.id,
+      slug: p.slug,
+      name: p.title,
+      tier: p.tier,
+      priceToman: p.priceToman,
+      enabled: (p as any).enabled !== false,
+    }));
+    const signedContracts = readJson<any[]>(STORAGE_KEYS.CONTRACTS, []);
+    const referrals = readJson<any[]>(STORAGE_KEYS.REFERRALS, []);
+    const totalRevenueToman = orders.reduce(
+      (sum, o) => sum + (Number(o.priceToman) || 0),
+      0
+    );
+    const endpoints = getPublicGatewayEndpoints();
+
     return makeJsonResponse({
       ok: true,
-      orders: readJson<any[]>(STORAGE_KEYS.ORDERS, []),
-      leads: readJson<any[]>(STORAGE_KEYS.LEADS, []),
-      plugins: getMergedPlugins(),
-      coupons: readJson<any[]>(STORAGE_KEYS.COUPONS, DEFAULT_COUPONS),
+      kpis: {
+        totalRevenueToman,
+        totalOrders: orders.length,
+        paidOrdersCount: orders.filter(
+          (o) => o.paymentStatus === 'paid' || o.paymentStatus === 'escrow-paid'
+        ).length,
+        totalLeads: leads.length,
+        newLeadsCount: leads.filter((l) => !l.status || l.status === 'new').length,
+        activeCouponsCount: coupons.filter((c) => c.active).length,
+        baleTransactionsCount: 0,
+        aiChatsCount: 0,
+        signedContractsCount: signedContracts.length,
+        referralsCount: referrals.length,
+      },
+      baleState: {
+        mode: endpoints.apiBaseUrl
+          ? 'external-worker'
+          : endpoints.directPayUrl
+          ? 'direct-gateway-link'
+          : 'static-awaiting-gateway',
+        hasWalletToken: false,
+        hasBotToken: false,
+        hasAdminChatId: false,
+        hasWebhookSecret: false,
+        maskedWalletToken: null,
+      },
+      webhookUrlTemplate: `${endpoints.apiBaseUrl || 'https://pashalan-bale-payment.yourname.workers.dev'}/api/payment/bale/webhook/<BALE_WEBHOOK_SECRET>`,
+      orders,
+      leads,
+      plugins,
+      coupons,
+      baleTransactions: [],
       aiLogs: [],
-      baleConfig: { configured: false, mode: 'static-direct' },
+      signedContracts,
+      referrals,
     });
   }
+
   if (pathname === '/api/admin/change-password' && upperMethod === 'POST') {
-    const nextPass = String(body.newPasscode || '').trim();
-    if (nextPass.length < 4) {
-      return makeJsonResponse({ ok: false, error: 'رمز جدید حداقل ۴ کاراکتر باشد.' }, 400);
+    const currentPass = String(body.currentPassword ?? '').trim();
+    const nextPass = String(body.newPassword ?? body.newPasscode ?? '').trim();
+    if (nextPass.length < 8) {
+      return makeJsonResponse({ ok: false, error: 'رمز جدید باید حداقل ۸ کاراکتر باشد.' }, 400);
     }
-    localStorage.setItem(STORAGE_KEYS.ADMIN_PASS, nextPass);
-    return makeJsonResponse({ ok: true, message: 'رمز عبور محلی پنل با موفقیت تغییر کرد.' });
+    const savedRaw = localStorage.getItem(STORAGE_KEYS.ADMIN_PASS);
+    if (savedRaw) {
+      let currentOk = false;
+      try {
+        const parsed = JSON.parse(savedRaw) as { salt?: string; hash?: string };
+        if (parsed?.salt && parsed?.hash) {
+          currentOk = (await hashAdminPass(currentPass, parsed.salt)) === parsed.hash;
+        }
+      } catch {
+        currentOk = savedRaw === currentPass;
+      }
+      if (!currentOk) {
+        return makeJsonResponse({ ok: false, error: 'رمز عبور فعلی اشتباه است.' }, 401);
+      }
+    }
+    const saltBytes = new Uint8Array(12);
+    crypto.getRandomValues(saltBytes);
+    const salt = [...saltBytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+    const hash = await hashAdminPass(nextPass, salt);
+    localStorage.setItem(STORAGE_KEYS.ADMIN_PASS, JSON.stringify({ salt, hash }));
+    return makeJsonResponse({ ok: true, message: 'رمز عبور پنل مدیریت با موفقیت تغییر کرد.' });
   }
 
   return makeJsonResponse({ ok: true, mode: 'static-fallback' });
