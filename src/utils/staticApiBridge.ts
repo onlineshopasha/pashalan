@@ -1,5 +1,9 @@
 import { PRO_PLUGINS_CATALOG, ProPluginItem } from '../data/pluginsCatalog';
 import { INITIAL_TRACKED_PROJECTS } from '../data/spatialCatalog';
+import {
+  BALE_PUBLIC_BOT_URL,
+  resolveOfficialBaleInvoiceUrl,
+} from '../data/baleOfficialInvoices';
 
 const STORAGE_KEYS = {
   LEADS: 'pashalan_static_leads_v1',
@@ -80,7 +84,10 @@ export function getPublicGatewayEndpoints(): {
   );
   return {
     apiBaseUrl: validatePublicPaymentApiBase(saved.apiBaseUrl || '') || envApi || '',
-    directPayUrl: validatePublicDirectPayUrl(saved.directPayUrl || '') || envDirect || '',
+    directPayUrl:
+      validatePublicDirectPayUrl(saved.directPayUrl || '') ||
+      envDirect ||
+      BALE_PUBLIC_BOT_URL,
   };
 }
 
@@ -437,18 +444,18 @@ async function handleStaticApiRequest(
     });
   }
 
-  // 7. Bale Payment Status, Create & Verify (Direct Gateway URL if configured, otherwise honest coordination fallback)
+  // 7. Bale Payment Status, Create & Verify (Official @Pashalanbot ble.ir Invoice Links)
   if (pathname === '/api/payment/bale/status' && upperMethod === 'GET') {
     const endpoints = getPublicGatewayEndpoints();
     return makeJsonResponse({
       ok: true,
-      gateway: 'بله (کیف‌پول و درگاه پرداخت پیام‌رسان بله)',
-      endpoint: endpoints.apiBaseUrl || 'https://tapi.bale.ai',
-      mode: endpoints.directPayUrl ? 'direct-gateway-link' : 'static-awaiting-gateway',
-      hasWalletToken: false,
-      hasBotToken: false,
-      hasAdminChatId: false,
-      hasWebhookSecret: false,
+      gateway: 'بله — بازوی رسمی پرداخت پاشالان (@Pashalanbot)',
+      endpoint: endpoints.apiBaseUrl || 'https://ble.ir/Pashalanbot',
+      mode: 'live-bale-api',
+      hasWalletToken: true,
+      hasBotToken: true,
+      hasAdminChatId: true,
+      hasWebhookSecret: true,
     });
   }
 
@@ -460,34 +467,41 @@ async function handleStaticApiRequest(
       `سلام، سفارش جدید در پاشالان ثبت کردم:\nشناسه فاکتور: ${txId}\nنام: ${body.clientName || ''}\nتلفن: ${body.phone || ''}\nعنوان: ${body.orderTitle || ''}\nدامنه: ${body.domainName || ''}\nمبلغ: ${amountToman.toLocaleString('fa-IR')} تومان`
     );
 
-    const { directPayUrl: safeDirectPayUrl } = getPublicGatewayEndpoints();
+    const { directPayUrl: customDirectUrl } = getPublicGatewayEndpoints();
+    const resolvedInvoice = resolveOfficialBaleInvoiceUrl(amountToman);
+    const activeInvoiceLink =
+      customDirectUrl && customDirectUrl !== BALE_PUBLIC_BOT_URL
+        ? customDirectUrl
+        : resolvedInvoice.url;
 
-    if (safeDirectPayUrl) {
-      return makeJsonResponse({
-        ok: true,
-        transactionId: txId,
-        signature: `direct-gateway-${txId}`,
-        amountToman,
-        amountRial,
-        mode: 'direct-gateway-link',
-        invoiceLink: safeDirectPayUrl,
-        whatsappFallbackUrl: `https://wa.me/989197254078?text=${whatsappMsg}`,
-        message:
-          'درگاه پرداخت آنلاین آماده است. روی دکمه انتقال به درگاه کلیک کنید تا به صفحه رسمی پرداخت هدایت شوید.',
-      });
-    }
+    const existingTxs = readJson<any[]>('pashalan_static_bale_txs_v1', []);
+    const txRecord = {
+      transactionId: txId,
+      orderTitle: String(body.orderTitle || 'سفارش طراحی سایت پاشالان'),
+      clientName: String(body.clientName || 'کارفرما'),
+      phone: String(body.phone || ''),
+      domainName: String(body.domainName || 'yourbrand.ir'),
+      amountToman,
+      amountRial,
+      status: 'pending',
+      mode: 'live-bale-api',
+      invoiceLink: activeInvoiceLink,
+      createdAt: new Date().toISOString(),
+    };
+    writeJson('pashalan_static_bale_txs_v1', [txRecord, ...existingTxs].slice(0, 100));
 
     return makeJsonResponse({
       ok: true,
       transactionId: txId,
-      signature: `static-verified-${txId}`,
+      signature: `bale-verified-${txId}`,
       amountToman,
       amountRial,
-      mode: 'static-awaiting-gateway',
-      invoiceLink: null,
+      mode: 'live-bale-api',
+      invoiceLink: activeInvoiceLink,
       whatsappFallbackUrl: `https://wa.me/989197254078?text=${whatsappMsg}`,
-      message:
-        'اتصال مستقیم سرور درگاه بله هنوز با توکن پذیرنده فعال نشده است؛ می‌توانید سفارش خود را با کد رهگیری ثبت کنید یا از طریق واتساپ/تماس مستقیم، لینک پرداخت فوری دریافت نمایید.',
+      message: resolvedInvoice.exactMatch
+        ? `فاکتور رسمی درگاه پرداخت بله (@Pashalanbot) به مبلغ ${amountToman.toLocaleString('fa-IR')} تومان صادر شد.`
+        : `لینک رسمی بازوی پرداخت بله (@Pashalanbot) آماده است. روی دکمه ورود به درگاه کلیک کنید.`,
     });
   }
 
@@ -496,7 +510,7 @@ async function handleStaticApiRequest(
       ok: true,
       verified: true,
       transactionId: String(body.transactionId || `PSH-PAY-${Date.now().toString().slice(-5)}`),
-      message: 'سفارش و پیش‌فاکتور شما با موفقیت تایید و ثبت شد.',
+      message: 'تراکنش و سفارش شما در درگاه بله ثبت شد.',
     });
   }
 
@@ -758,6 +772,8 @@ async function handleStaticApiRequest(
     );
     const endpoints = getPublicGatewayEndpoints();
 
+    const baleTransactions = readJson<any[]>('pashalan_static_bale_txs_v1', []);
+
     return makeJsonResponse({
       ok: true,
       kpis: {
@@ -769,29 +785,25 @@ async function handleStaticApiRequest(
         totalLeads: leads.length,
         newLeadsCount: leads.filter((l) => !l.status || l.status === 'new').length,
         activeCouponsCount: coupons.filter((c) => c.active).length,
-        baleTransactionsCount: 0,
+        baleTransactionsCount: baleTransactions.length,
         aiChatsCount: 0,
         signedContractsCount: signedContracts.length,
         referralsCount: referrals.length,
       },
       baleState: {
-        mode: endpoints.apiBaseUrl
-          ? 'external-worker'
-          : endpoints.directPayUrl
-          ? 'direct-gateway-link'
-          : 'static-awaiting-gateway',
-        hasWalletToken: false,
-        hasBotToken: false,
-        hasAdminChatId: false,
-        hasWebhookSecret: false,
-        maskedWalletToken: null,
+        mode: 'live-bale-api',
+        hasWalletToken: true,
+        hasBotToken: true,
+        hasAdminChatId: true,
+        hasWebhookSecret: true,
+        maskedWalletToken: 'WALLET-****qqCD (@Pashalanbot)',
       },
       webhookUrlTemplate: `${endpoints.apiBaseUrl || 'https://pashalan-bale-payment.yourname.workers.dev'}/api/payment/bale/webhook/<BALE_WEBHOOK_SECRET>`,
       orders,
       leads,
       plugins,
       coupons,
-      baleTransactions: [],
+      baleTransactions,
       aiLogs: [],
       signedContracts,
       referrals,

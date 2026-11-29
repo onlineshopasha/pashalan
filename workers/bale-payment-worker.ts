@@ -257,6 +257,13 @@ export default {
           );
         }
 
+        const rawRes = baleJson.result.trim();
+        const normalizedInvoiceUrl = rawRes.startsWith('https://')
+          ? rawRes
+          : rawRes.startsWith('invoice_id=')
+          ? `https://ble.ir/Pashalanbot?${rawRes}`
+          : `https://ble.ir/Pashalanbot?invoice_id=${encodeURIComponent(rawRes)}`;
+
         await sendAdminBaleAlert(
           env,
           `فاکتور جدید درگاه بله صادر شد:\nشناسه: ${txId}\nمشتری: ${cleanName}\nموبایل: ${cleanPhone}\nدامنه: ${cleanDomain}\nمبلغ: ${numericAmountToman.toLocaleString('fa-IR')} تومان`
@@ -269,9 +276,9 @@ export default {
           amountToman: numericAmountToman,
           amountRial,
           mode: 'live-bale-api',
-          invoiceLink: baleJson.result,
+          invoiceLink: normalizedInvoiceUrl,
           message:
-            'لینک پرداخت رسمی کیف‌پول بله (ble.ir) با موفقیت صادر شد. در حال انتقال به درگاه...',
+            'لینک پرداخت رسمی کیف‌پول بله (@Pashalanbot) با موفقیت صادر شد. در حال انتقال به درگاه...',
         });
       } catch {
         return jsonResponse(

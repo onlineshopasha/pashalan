@@ -1103,9 +1103,14 @@ async function createServer() {
           description?: string;
         };
         if (baleJson.ok && typeof baleJson.result === 'string') {
-          invoiceLink = baleJson.result;
+          const rawRes = baleJson.result.trim();
+          invoiceLink = rawRes.startsWith('https://')
+            ? rawRes
+            : rawRes.startsWith('invoice_id=')
+            ? `https://ble.ir/Pashalanbot?${rawRes}`
+            : `https://ble.ir/Pashalanbot?invoice_id=${encodeURIComponent(rawRes)}`;
           baleApiMessage =
-            'لینک پرداخت رسمی کیف‌پول بله (ble.ir) از سرور بله صادر شد. روی دکمه پرداخت کلیک کنید.';
+            'لینک پرداخت رسمی کیف‌پول بله (@Pashalanbot) از سرور بله صادر شد. روی دکمه پرداخت کلیک کنید.';
         } else {
           baleApiMessage =
             baleJson.description ||
@@ -2839,12 +2844,22 @@ ${bundlesSummary}
       appType: 'spa',
     });
 
-    app.use('/assets', express.static(path.join(__dirname, 'dist', 'assets')));
+    const distPath = path.join(__dirname, 'dist');
+    const distIndexPath = path.join(distPath, 'index.html');
+    app.use('/assets', express.static(path.join(distPath, 'assets')));
+    app.use(express.static(distPath, { index: false }));
 
     // Serve clean SPA routes with dynamic server-side SEO meta tags for crawlers & direct loads
     app.use(async (req: Request, res: Response, next: NextFunction) => {
       if (!isHtmlPageRequest(req)) return next();
       try {
+        const compiledHtml = await fs.readFile(distIndexPath, 'utf8').catch(() => null);
+        if (compiledHtml) {
+          const withSeo = injectRouteSeoIntoHtml(compiledHtml, req.path);
+          res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-cache');
+          return res.send(withSeo);
+        }
         const templatePath = path.join(__dirname, 'index.html');
         const rawTemplate = await fs.readFile(templatePath, 'utf8');
         const withSeo = injectRouteSeoIntoHtml(rawTemplate, req.path);

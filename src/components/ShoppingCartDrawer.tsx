@@ -313,6 +313,7 @@ export const ShoppingCartDrawer: React.FC<ShoppingCartDrawerProps> = ({
   };
 
   const handleVerifyBaleAndComplete = async () => {
+    const safeRedirectUrl = getSafePaymentGatewayUrl(baleTx?.invoiceLink);
     if (selectedGateway === 'bale' && baleTx) {
       setBaleLoading(true);
       setBaleError(null);
@@ -342,6 +343,9 @@ export const ShoppingCartDrawer: React.FC<ShoppingCartDrawerProps> = ({
       }
     }
     await completeOrderNow();
+    if (safeRedirectUrl) {
+      window.location.assign(safeRedirectUrl);
+    }
   };
 
   const completeOrderNow = async () => {
@@ -606,11 +610,12 @@ export const ShoppingCartDrawer: React.FC<ShoppingCartDrawerProps> = ({
                   {baleTx.invoiceLink ? (
                     <a
                       href={baleTx.invoiceLink}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      onClick={() => {
+                        void completeOrderNow();
+                      }}
                       className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm shadow-sm transition-colors"
                     >
-                      <span>ورود مستقیم به صفحه رسمی پرداخت بله (ble.ir)</span>
+                      <span>ورود مستقیم به صفحه رسمی پرداخت بله (@Pashalanbot)</span>
                       <ArrowUpLeft className="w-4 h-4" />
                     </a>
                   ) : baleTx.whatsappFallbackUrl ? (
@@ -648,10 +653,10 @@ export const ShoppingCartDrawer: React.FC<ShoppingCartDrawerProps> = ({
                   <ShieldCheck className="w-4 h-4" />
                   <span>
                     {baleLoading
-                      ? 'در حال ارتباط با درگاه بله...'
+                      ? 'در حال صدور فاکتور رسمی بله...'
                       : selectedGateway === 'bale'
-                      ? `تایید و تکمیل پرداخت بله (${payableNowToman.toLocaleString('fa-IR')} ت)`
-                      : `تایید و تکمیل پرداخت شاپرک (${payableNowToman.toLocaleString('fa-IR')} ت)`}
+                      ? `ورود به درگاه رسمی بله و پرداخت (${payableNowToman.toLocaleString('fa-IR')} ت)`
+                      : `ورود به درگاه پرداخت (${payableNowToman.toLocaleString('fa-IR')} ت)`}
                   </span>
                 </button>
                 <button
