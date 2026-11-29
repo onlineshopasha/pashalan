@@ -8,6 +8,7 @@ declare global {
   interface Window {
     __pashalanReactRoot?: Root;
     __pashalanMounted?: boolean;
+    __pashalanErrors?: string[];
   }
 }
 
@@ -199,19 +200,39 @@ function purgeLegacyServiceWorkersAndCaches(): void {
   }
 }
 
-purgeLegacyServiceWorkersAndCaches();
-sanitizeStoredState();
-installStaticSafeFetchBridge();
+function mountPashalanApp(): void {
+  try {
+    purgeLegacyServiceWorkersAndCaches();
+    sanitizeStoredState();
+    installStaticSafeFetchBridge();
 
-const rootContainer = document.getElementById('root');
-if (rootContainer) {
-  window.__pashalanMounted = true;
-  if (!window.__pashalanReactRoot) {
-    window.__pashalanReactRoot = createRoot(rootContainer);
+    const rootContainer = document.getElementById('root');
+    if (rootContainer) {
+      window.__pashalanMounted = true;
+      if (!window.__pashalanReactRoot) {
+        window.__pashalanReactRoot = createRoot(rootContainer);
+      }
+      window.__pashalanReactRoot.render(
+        <RootErrorBoundary>
+          <App />
+        </RootErrorBoundary>
+      );
+    }
+  } catch (err) {
+    try {
+      window.__pashalanMounted = false;
+      window.__pashalanErrors = window.__pashalanErrors || [];
+      window.__pashalanErrors.push(
+        'BOOT_ERR: ' + (err instanceof Error ? err.message : String(err))
+      );
+    } catch {
+      // ignore
+    }
   }
-  window.__pashalanReactRoot.render(
-    <RootErrorBoundary>
-      <App />
-    </RootErrorBoundary>
-  );
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', mountPashalanApp);
+} else {
+  mountPashalanApp();
 }

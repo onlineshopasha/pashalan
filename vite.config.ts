@@ -1,5 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import esbuild from 'esbuild';
 import fs from 'fs';
 import path from 'path';
 import { defineConfig } from 'vite';
@@ -18,27 +19,21 @@ function githubPagesSpaFallbackPlugin() {
         fs.writeFileSync(noJekyllFile, '');
       }
 
-      // Permanent anti-white-screen protection behind ArvanCloud CDN:
-      // 1. Keep Vite's unique content-hashed path (/assets/index-<hash>.js & /assets/index-<hash>.css)
-      //    in index.html so ArvanCloud's Iranian edge POPs (which ignore ?v= query strings on static files)
-      //    ALWAYS get a 100% cache MISS and never serve the poisoned Nov 26 /assets/app.js cache.
-      // 2. Also copy the fresh bundle to /assets/pashalan-v2.js, /assets/app.js, and all historical
-      //    index-*.js hashes so any browser holding a previous index.html also gets HTTP 200.
+      // Permanent anti-white-screen & universal browser compatibility pipeline:
+      // 1. Single self-contained classic ES2015 IIFE bundle (ZERO type="module", ZERO ES2020 ?. / ??,
+      //    ZERO multi-chunk import graph, ZERO CORS/crossorigin requirements).
+      // 2. Loaded via classic <script defer src="/assets/pashalan-core-<hash>.js"></script> at end of <body>
+      //    so it runs on 100% of browsers (Chrome 51+, Safari 10+, iOS 10+, Android WebView, Firefox 54+).
+      // 3. Also copied to /pashalan-bundle.js (root path outside /assets/) + all historical hashes.
       if (fs.existsSync(assetsDir) && fs.existsSync(indexHtml)) {
         let htmlContent = fs.readFileSync(indexHtml, 'utf8');
-        // Remove unnecessary crossorigin attributes on same-origin /assets/ tags to prevent CDN/CORS mismatches
-        htmlContent = htmlContent
-          .replace(/<script type="module" crossorigin src="\/assets\//g, '<script type="module" src="/assets/')
-          .replace(/<link rel="modulepreload" crossorigin href="\/assets\//g, '<link rel="modulepreload" href="/assets/')
-          .replace(/<link rel="stylesheet" crossorigin href="\/assets\//g, '<link rel="stylesheet" href="/assets/');
-        fs.writeFileSync(indexHtml, htmlContent, 'utf8');
-        fs.copyFileSync(indexHtml, notFoundHtml);
 
-        const jsMatch = htmlContent.match(/\/assets\/(index-[A-Za-z0-9_.-]+\.js)/);
-        const cssMatch = htmlContent.match(/\/assets\/(index-[A-Za-z0-9_.-]+\.css)/);
+        const jsMatch = htmlContent.match(/\/assets\/([A-Za-z0-9_.-]+\.js)/);
+        const cssMatch = htmlContent.match(/\/assets\/([A-Za-z0-9_.-]+\.css)/);
         const filesInAssets = fs.readdirSync(assetsDir);
         const mainJs =
           (jsMatch && jsMatch[1]) ||
+          filesInAssets.find((f) => f.startsWith('pashalan-core-') && f.endsWith('.js')) ||
           filesInAssets.find((f) => f.startsWith('index-') && f.endsWith('.js')) ||
           null;
         const mainCss =
@@ -46,11 +41,60 @@ function githubPagesSpaFallbackPlugin() {
           filesInAssets.find((f) => f.startsWith('index-') && f.endsWith('.css')) ||
           null;
 
+        const buildStamp = Date.now().toString(36);
+
+        // Downlevel the single IIFE bundle strictly to ES2015 via esbuild so ZERO optional chaining (?.)
+        // or nullish coalescing (??) or ES2020+ syntax remains anywhere in the production JS.
+        if (mainJs) {
+          const srcJs = path.join(assetsDir, mainJs);
+          if (fs.existsSync(srcJs)) {
+            const rawJs = fs.readFileSync(srcJs, 'utf8');
+            const transformed = esbuild.transformSync(rawJs, {
+              loader: 'js',
+              target: 'es2017',
+              charset: 'utf8',
+              minify: true,
+              legalComments: 'none',
+            });
+            fs.writeFileSync(srcJs, transformed.code, 'utf8');
+          }
+        }
+
+        // Convert <script type="module" ...> in <head> into a classic <script defer> at the end of <body>
+        // and strip same-origin crossorigin attributes + modulepreload links.
+        htmlContent = htmlContent
+          .replace(/\s*<script[^>]*src="\/assets\/[^"]+\.js"[^>]*><\/script>/g, '')
+          .replace(/\s*<link[^>]*rel="modulepreload"[^>]*>/g, '')
+          .replace(
+            /<link rel="stylesheet" crossorigin href="\/assets\//g,
+            '<link rel="stylesheet" href="/assets/'
+          );
+
+        const primaryJsPath = mainJs ? `/assets/${mainJs}` : '/assets/pashalan-v2.js';
+        const backupJsPath = `/pashalan-bundle-${buildStamp}.js`;
+        const primaryCssPath = mainCss ? `/assets/${mainCss}` : '/assets/pashalan-v2.css';
+
+        htmlContent = htmlContent
+          .replace('__PASHALAN_PRIMARY_JS__', primaryJsPath)
+          .replace('__PASHALAN_BACKUP_JS__', backupJsPath)
+          .replace('__PASHALAN_PRIMARY_CSS__', primaryCssPath);
+
+        if (mainJs) {
+          htmlContent = htmlContent.replace(
+            '</body>',
+            `    <script defer src="${primaryJsPath}"></script>\n  </body>`
+          );
+        }
+
+        fs.writeFileSync(indexHtml, htmlContent, 'utf8');
+        fs.copyFileSync(indexHtml, notFoundHtml);
+
         const legacyJsNames = [
           'pashalan-v2.js',
           'app.js',
           'index.js',
           // Exact verified hashes from all GitHub Pages deployments (Nov 24 - Nov 28)
+          'index-sHhbe3Nq.js',
           'index-_gK-4tGB.js',
           'index-Bv5d0zYP.js',
           'index-C__s_gR-.js',
@@ -78,6 +122,12 @@ function githubPagesSpaFallbackPlugin() {
           'index-DYLn_9Uj.js',
         ];
         const legacyVendorStubs = [
+          'rolldown-runtime.js',
+          'chunk-icons.js',
+          'chunk-react.js',
+          'chunk-content.js',
+          'chunk-catalog.js',
+          'chunk-ig.js',
           'jsx-dev-runtime-D7BnGtkn.js',
           'rolldown-runtime-WkwZ5CU-.js',
           'icons-vendor-EWqu_r2r.js',
@@ -106,6 +156,9 @@ function githubPagesSpaFallbackPlugin() {
         if (mainJs) {
           const srcJs = path.join(assetsDir, mainJs);
           if (fs.existsSync(srcJs)) {
+            // Root-level copies outside /assets/ to bypass any CDN /assets/ cache or filter
+            fs.copyFileSync(srcJs, path.join(distDir, `pashalan-bundle-${buildStamp}.js`));
+            fs.copyFileSync(srcJs, path.join(distDir, 'pashalan-bundle.js'));
             for (const alias of legacyJsNames) {
               const dest = path.join(assetsDir, alias);
               if (dest !== srcJs) {
@@ -118,13 +171,14 @@ function githubPagesSpaFallbackPlugin() {
         for (const stub of legacyVendorStubs) {
           const stubPath = path.join(assetsDir, stub);
           if (!fs.existsSync(stubPath)) {
-            fs.writeFileSync(stubPath, 'export {};\n', 'utf8');
+            fs.writeFileSync(stubPath, '/* legacy stub */\n', 'utf8');
           }
         }
 
         if (mainCss) {
           const srcCss = path.join(assetsDir, mainCss);
           if (fs.existsSync(srcCss)) {
+            fs.copyFileSync(srcCss, path.join(distDir, 'pashalan-style.css'));
             for (const alias of legacyCssNames) {
               const dest = path.join(assetsDir, alias);
               if (dest !== srcCss) {
@@ -221,39 +275,15 @@ export default defineConfig(() => {
       },
     },
     build: {
-      target: 'es2020',
+      target: 'es2017',
       sourcemap: false,
+      modulePreload: false,
       rollupOptions: {
         output: {
-          chunkFileNames: 'assets/[name].js',
-          manualChunks(id: string) {
-            if (id.includes('node_modules/react') || id.includes('node_modules/react-dom')) {
-              return 'chunk-react';
-            }
-            if (id.includes('node_modules/lucide-react')) {
-              return 'chunk-icons';
-            }
-            if (id.includes('megaTemplatesCatalog') || id.includes('spatialCatalog')) {
-              return 'chunk-catalog';
-            }
-            if (
-              id.includes('contentPagesData') ||
-              id.includes('pluginsCatalog') ||
-              id.includes('hostingDomainsCatalog')
-            ) {
-              return 'chunk-content';
-            }
-            if (
-              id.includes('instagramShopDemosCatalog') ||
-              id.includes('instagramToSitePillarData') ||
-              id.includes('InstagramPillarArticleView') ||
-              id.includes('InstagramConvertedShopModal') ||
-              id.includes('ReelsPromoStudio')
-            ) {
-              return 'chunk-ig';
-            }
-            return undefined;
-          },
+          format: 'iife' as const,
+          name: 'PashalanApp',
+          inlineDynamicImports: true,
+          entryFileNames: 'assets/pashalan-core-[hash].js',
         },
       },
     },

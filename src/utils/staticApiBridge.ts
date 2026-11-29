@@ -574,7 +574,7 @@ let bridgeInstalled = false;
 let confirmedStaticHost = false;
 
 export function installStaticSafeFetchBridge(): void {
-  if (bridgeInstalled || typeof window === 'undefined') return;
+  if (bridgeInstalled || typeof window === 'undefined' || typeof window.fetch !== 'function') return;
   bridgeInstalled = true;
 
   const rawFetch = window.fetch.bind(window);
