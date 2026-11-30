@@ -350,7 +350,9 @@ export default function App() {
   const [activeHomeSectionRoute, setActiveHomeSectionRoute] = useState<
     null | HomeSectionRouteKey
   >(initialRoute.activeHomeSectionRoute);
-  const [belowFoldReady, setBelowFoldReady] = useState<boolean>(true);
+  const [belowFoldReady, setBelowFoldReady] = useState<boolean>(
+    Boolean(initialRoute.activeHomeSectionRoute)
+  );
 
   useEffect(() => {
     if (belowFoldReady) return;
@@ -2719,15 +2721,15 @@ export default function App() {
         aria-label="تماس فوری با مشاور پاشالان"
         title="تماس فوری با مشاور پاشالان"
         dir="rtl"
-        className="fixed bottom-16 sm:bottom-20 right-3 sm:right-6 z-40 group flex items-center gap-2 sm:gap-2.5 pl-3 sm:pl-4 pr-2.5 sm:pr-3 py-2 sm:py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-300/60 shadow-2xl transition-all"
+        className="fixed bottom-16 sm:bottom-20 right-3 sm:right-6 z-40 group flex items-center gap-2 sm:gap-2.5 pl-3 sm:pl-4 pr-2.5 sm:pr-3 py-2 sm:py-2.5 rounded-2xl bg-emerald-800 hover:bg-emerald-700 text-white border border-emerald-400/60 shadow-2xl transition-all"
       >
         <span className="relative w-9 h-9 rounded-xl bg-white/15 text-white flex items-center justify-center shrink-0">
           <PhoneCall className="w-5 h-5" />
-          <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-300 ring-2 ring-emerald-600 animate-pulse" />
+          <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-300 ring-2 ring-emerald-800 animate-pulse" />
         </span>
         <div className="text-right leading-tight">
           <div className="text-xs font-black text-white">تماس فوری</div>
-          <div className="text-[10px] text-emerald-100 font-bold hidden sm:block">
+          <div className="text-[10px] text-white font-bold hidden sm:block">
             مشاوره رایگان ۹ تا ۲۲
           </div>
         </div>

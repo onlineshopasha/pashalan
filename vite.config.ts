@@ -65,8 +65,8 @@ function githubPagesSpaFallbackPlugin() {
             '<link rel="modulepreload" href="/assets/'
           )
           .replace(
-            /<link rel="stylesheet" crossorigin href="\/assets\//g,
-            '<link rel="stylesheet" href="/assets/'
+            /<link rel="stylesheet"(?:\s+crossorigin)? href="(\/assets\/[A-Za-z0-9_.-]+\.css)">/g,
+            '<link rel="preload" as="style" href="$1" onload="this.onload=null;this.rel=\'stylesheet\'"><noscript><link rel="stylesheet" href="$1"></noscript>'
           )
           .replace('__PASHALAN_PRIMARY_JS__', primaryJsPath)
           .replace('__PASHALAN_BACKUP_JS__', backupJsPath)
