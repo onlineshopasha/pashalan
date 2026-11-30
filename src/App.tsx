@@ -114,14 +114,197 @@ export type ActivePageView =
   | 'auth'
   | 'reels-promo';
 
+type HomeSectionRouteKey = 'domain-checker' | 'ai-studio' | 'calculator' | 'tracker';
+
+function resolveInitialLocationState(): {
+  activePage: ActivePageView;
+  selectedCategory: IndustryCategory;
+  selectedBlogArticle: BlogArticle | null;
+  selectedPluginSlug: string | null;
+  activeHomeSectionRoute: HomeSectionRouteKey | null;
+} {
+  if (typeof window === 'undefined') {
+    return {
+      activePage: 'home',
+      selectedCategory: 'all',
+      selectedBlogArticle: null,
+      selectedPluginSlug: null,
+      activeHomeSectionRoute: null,
+    };
+  }
+
+  const hash = window.location.hash || '';
+  if (hash.startsWith('#plugin/')) {
+    const slug = decodeURIComponent(hash.replace('#plugin/', '')).trim();
+    if (slug) {
+      return {
+        activePage: 'plugin-detail',
+        selectedCategory: 'all',
+        selectedBlogArticle: null,
+        selectedPluginSlug: slug,
+        activeHomeSectionRoute: null,
+      };
+    }
+  }
+  if (hash.startsWith('#industry/')) {
+    const catId = decodeURIComponent(hash.replace('#industry/', '')).trim();
+    if (CATEGORY_SHELVES.some((s) => s.id === catId)) {
+      return {
+        activePage: 'templates',
+        selectedCategory: catId as IndustryCategory,
+        selectedBlogArticle: null,
+        selectedPluginSlug: null,
+        activeHomeSectionRoute: null,
+      };
+    }
+  }
+
+  const rawPath = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
+  if (rawPath === '/templates') {
+    return {
+      activePage: 'templates',
+      selectedCategory: 'all',
+      selectedBlogArticle: null,
+      selectedPluginSlug: null,
+      activeHomeSectionRoute: null,
+    };
+  }
+  if (rawPath.startsWith('/industry/')) {
+    const catId = decodeURIComponent(rawPath.slice('/industry/'.length)).trim();
+    if (CATEGORY_SHELVES.some((s) => s.id === catId)) {
+      return {
+        activePage: 'templates',
+        selectedCategory: catId as IndustryCategory,
+        selectedBlogArticle: null,
+        selectedPluginSlug: null,
+        activeHomeSectionRoute: null,
+      };
+    }
+  }
+  if (rawPath === '/tools') {
+    return {
+      activePage: 'tools',
+      selectedCategory: 'all',
+      selectedBlogArticle: null,
+      selectedPluginSlug: null,
+      activeHomeSectionRoute: null,
+    };
+  }
+  if (rawPath.startsWith('/plugin/')) {
+    const slug = decodeURIComponent(rawPath.slice('/plugin/'.length)).trim();
+    if (slug) {
+      return {
+        activePage: 'plugin-detail',
+        selectedCategory: 'all',
+        selectedBlogArticle: null,
+        selectedPluginSlug: slug,
+        activeHomeSectionRoute: null,
+      };
+    }
+  }
+  if (rawPath === '/services') {
+    return {
+      activePage: 'services',
+      selectedCategory: 'all',
+      selectedBlogArticle: null,
+      selectedPluginSlug: null,
+      activeHomeSectionRoute: null,
+    };
+  }
+  if (rawPath === '/blog') {
+    return {
+      activePage: 'blog',
+      selectedCategory: 'all',
+      selectedBlogArticle: null,
+      selectedPluginSlug: null,
+      activeHomeSectionRoute: null,
+    };
+  }
+  if (rawPath.startsWith('/blog/')) {
+    const slug = decodeURIComponent(rawPath.slice('/blog/'.length)).trim();
+    const found = BLOG_ARTICLES.find((a) => a.slug === slug || a.id === slug) || null;
+    return {
+      activePage: 'blog',
+      selectedCategory: 'all',
+      selectedBlogArticle: found,
+      selectedPluginSlug: null,
+      activeHomeSectionRoute: null,
+    };
+  }
+  if (rawPath === '/about') {
+    return {
+      activePage: 'about',
+      selectedCategory: 'all',
+      selectedBlogArticle: null,
+      selectedPluginSlug: null,
+      activeHomeSectionRoute: null,
+    };
+  }
+  if (rawPath === '/contact') {
+    return {
+      activePage: 'contact',
+      selectedCategory: 'all',
+      selectedBlogArticle: null,
+      selectedPluginSlug: null,
+      activeHomeSectionRoute: null,
+    };
+  }
+  if (rawPath === '/auth') {
+    return {
+      activePage: 'auth',
+      selectedCategory: 'all',
+      selectedBlogArticle: null,
+      selectedPluginSlug: null,
+      activeHomeSectionRoute: null,
+    };
+  }
+  if (rawPath === '/reels-promo') {
+    return {
+      activePage: 'reels-promo',
+      selectedCategory: 'all',
+      selectedBlogArticle: null,
+      selectedPluginSlug: null,
+      activeHomeSectionRoute: null,
+    };
+  }
+  if (
+    rawPath === '/domain-checker' ||
+    rawPath === '/ai-studio' ||
+    rawPath === '/calculator' ||
+    rawPath === '/tracker'
+  ) {
+    return {
+      activePage: 'home',
+      selectedCategory: 'all',
+      selectedBlogArticle: null,
+      selectedPluginSlug: null,
+      activeHomeSectionRoute: rawPath.slice(1) as HomeSectionRouteKey,
+    };
+  }
+
+  return {
+    activePage: 'home',
+    selectedCategory: 'all',
+    selectedBlogArticle: null,
+    selectedPluginSlug: null,
+    activeHomeSectionRoute: null,
+  };
+}
+
 export default function App() {
-  // Multi-Page Navigation State
-  const [activePage, setActivePage] = useState<ActivePageView>('home');
-  const [selectedCategory, setSelectedCategory] = useState<IndustryCategory>('all');
-  const [selectedBlogArticle, setSelectedBlogArticle] = useState<BlogArticle | null>(
-    null
+  const initialRoute = useMemo(() => resolveInitialLocationState(), []);
+
+  // Multi-Page Navigation State (synchronously hydrated from URL pathname)
+  const [activePage, setActivePage] = useState<ActivePageView>(initialRoute.activePage);
+  const [selectedCategory, setSelectedCategory] = useState<IndustryCategory>(
+    initialRoute.selectedCategory
   );
-  const [selectedPluginSlug, setSelectedPluginSlug] = useState<string | null>(null);
+  const [selectedBlogArticle, setSelectedBlogArticle] = useState<BlogArticle | null>(
+    initialRoute.selectedBlogArticle
+  );
+  const [selectedPluginSlug, setSelectedPluginSlug] = useState<string | null>(
+    initialRoute.selectedPluginSlug
+  );
   const [livePluginsList, setLivePluginsList] =
     useState<ProPluginItem[]>(PRO_PLUGINS_CATALOG);
 
@@ -165,8 +348,8 @@ export default function App() {
 
   // Dedicated Home section deep-link route for unique URL + Meta SEO (/domain-checker, /ai-studio, /calculator, /tracker)
   const [activeHomeSectionRoute, setActiveHomeSectionRoute] = useState<
-    null | 'domain-checker' | 'ai-studio' | 'calculator' | 'tracker'
-  >(null);
+    null | HomeSectionRouteKey
+  >(initialRoute.activeHomeSectionRoute);
   const [belowFoldReady, setBelowFoldReady] = useState<boolean>(true);
 
   useEffect(() => {

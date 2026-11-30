@@ -408,9 +408,8 @@ export function resolveSeoForPathname(rawPathname: string): PageSeoMetadata {
   if (cleanPath === '/ai-studio') return getPageSeoMetadata({ page: 'ai-studio' });
   if (cleanPath === '/calculator') return getPageSeoMetadata({ page: 'calculator' });
   if (cleanPath === '/tracker') return getPageSeoMetadata({ page: 'tracker' });
-  if (cleanPath === '/hosting' || cleanPath === '/domains') {
-    return getPageSeoMetadata({ page: 'home' });
-  }
+  if (cleanPath === '/hosting') return getPageSeoMetadata({ page: 'hosting' });
+  if (cleanPath === '/domains') return getPageSeoMetadata({ page: 'domains' });
 
   if (cleanPath.startsWith('/plugin/')) {
     const slug = decodeURIComponent(cleanPath.slice('/plugin/'.length)).trim();

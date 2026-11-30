@@ -3,6 +3,15 @@ import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
 import { defineConfig } from 'vite';
+import { resolveSeoForPathname } from './src/utils/seoManager';
+
+function escapeHtmlAttr(str: string): string {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
 
 function githubPagesSpaFallbackPlugin() {
   return {
@@ -145,7 +154,8 @@ function githubPagesSpaFallbackPlugin() {
           }
         }
 
-        // Pre-create static index.html for EVERY route in sitemap.xml + editorial feed so GitHub Pages always returns HTTP 200 (never 404) for Googlebot
+        // Pre-create static HTML for EVERY route in sitemap.xml + editorial feed so GitHub Pages
+        // always returns direct HTTP 200 (never 404 or soft-404 duplicate) for Googlebot.
         const routeSet = new Set<string>([
           'open',
           'llms-live',
@@ -163,6 +173,8 @@ function githubPagesSpaFallbackPlugin() {
           'tracker',
           'auth',
           'reels-promo',
+          'hosting',
+          'domains',
         ]);
 
         const sitemapPath = path.resolve(import.meta.dirname, 'public', 'sitemap.xml');
@@ -199,10 +211,27 @@ function githubPagesSpaFallbackPlugin() {
         }
 
         for (const route of routeSet) {
-          const routeDir = path.join(distDir, route);
-          fs.mkdirSync(routeDir, { recursive: true });
-          const canonicalUrl = `https://pashalan.ir/${route}`;
-          const routeHtml = htmlContent
+          const meta = resolveSeoForPathname(`/${route}`);
+          const canonicalUrl =
+            route === 'open' || route === 'llms-live' || route === 'api/open'
+              ? 'https://pashalan.ir/'
+              : meta.canonicalUrl || `https://pashalan.ir/${route}`;
+
+          const safeTitle = escapeHtmlAttr(meta.title);
+          const safeDesc = escapeHtmlAttr(meta.description);
+          const safeKeywords = escapeHtmlAttr(meta.keywords);
+          const routeJsonLd = JSON.stringify(meta.jsonLd);
+
+          let routeHtml = htmlContent
+            .replace(/<title>[\s\S]*?<\/title>/, `<title>${safeTitle}</title>`)
+            .replace(
+              /<meta\s+name="description"\s+content="[^"]*"\s*\/>/,
+              `<meta name="description" content="${safeDesc}" />`
+            )
+            .replace(
+              /<meta\s+name="keywords"\s+content="[^"]*"\s*\/>/,
+              `<meta name="keywords" content="${safeKeywords}" />`
+            )
             .replace(
               /<link rel="canonical" href="https:\/\/pashalan\.ir\/" \/>/,
               `<link rel="canonical" href="${canonicalUrl}" />`
@@ -210,7 +239,44 @@ function githubPagesSpaFallbackPlugin() {
             .replace(
               /<meta property="og:url" content="https:\/\/pashalan\.ir\/" \/>/,
               `<meta property="og:url" content="${canonicalUrl}" />`
+            )
+            .replace(
+              /<meta\s+property="og:title"\s+content="[^"]*"\s*\/>/,
+              `<meta property="og:title" content="${safeTitle}" />`
+            )
+            .replace(
+              /<meta\s+property="og:description"\s+content="[^"]*"\s*\/>/,
+              `<meta property="og:description" content="${safeDesc}" />`
+            )
+            .replace(
+              /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/>/,
+              `<meta name="twitter:title" content="${safeTitle}" />`
+            )
+            .replace(
+              /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/>/,
+              `<meta name="twitter:description" content="${safeDesc}" />`
+            )
+            .replace(
+              '</head>',
+              `    <script id="pashalan-dynamic-jsonld" type="application/ld+json">${routeJsonLd}</script>\n  </head>`
+            )
+            .replace(
+              /<h1[\s\S]*?<\/h1>/,
+              `<h1 style="font-size:clamp(22px,3.6vw,38px);font-weight:900;line-height:1.38;color:#FFFFFF;margin:0 0 14px;">${safeTitle}</h1>`
+            )
+            .replace(
+              /<p\s+style="font-size:14px;line-height:1\.9;color:#CBD5E1;max-width:880px;margin:0 0 22px;"\s*>[\s\S]*?<\/p>/,
+              `<p style="font-size:14px;line-height:1.9;color:#CBD5E1;max-width:880px;margin:0 0 22px;">${safeDesc}</p>`
             );
+
+          // Write BOTH dist/<route>.html (so GitHub Pages serves /<route> directly with HTTP 200 and zero 301 redirect)
+          // AND dist/<route>/index.html (so /<route>/ with trailing slash also returns HTTP 200)
+          const routeHtmlFile = path.join(distDir, `${route}.html`);
+          fs.mkdirSync(path.dirname(routeHtmlFile), { recursive: true });
+          fs.writeFileSync(routeHtmlFile, routeHtml, 'utf8');
+
+          const routeDir = path.join(distDir, route);
+          fs.mkdirSync(routeDir, { recursive: true });
           fs.writeFileSync(path.join(routeDir, 'index.html'), routeHtml, 'utf8');
         }
       }
