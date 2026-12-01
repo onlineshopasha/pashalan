@@ -389,13 +389,24 @@ function githubPagesSpaFallbackPlugin() {
               `<p style="font-size:14px;line-height:1.9;color:#CBD5E1;max-width:880px;margin:0 0 22px;">${safeDesc}</p>`
             );
 
+          const slugPart = demo.route.startsWith('demo/')
+            ? demo.route.slice('demo/'.length)
+            : '';
+          const liveClonePath = slugPart
+            ? path.resolve(import.meta.dirname, 'public', 'live-clones', `${slugPart}.html`)
+            : '';
+          const finalDemoHtml =
+            liveClonePath && fs.existsSync(liveClonePath)
+              ? fs.readFileSync(liveClonePath, 'utf8')
+              : demoHtml;
+
           const demoHtmlFile = path.join(distDir, `${demo.route}.html`);
           fs.mkdirSync(path.dirname(demoHtmlFile), { recursive: true });
-          fs.writeFileSync(demoHtmlFile, demoHtml, 'utf8');
+          fs.writeFileSync(demoHtmlFile, finalDemoHtml, 'utf8');
 
           const demoDir = path.join(distDir, demo.route);
           fs.mkdirSync(demoDir, { recursive: true });
-          fs.writeFileSync(path.join(demoDir, 'index.html'), demoHtml, 'utf8');
+          fs.writeFileSync(path.join(demoDir, 'index.html'), finalDemoHtml, 'utf8');
         }
       }
     },

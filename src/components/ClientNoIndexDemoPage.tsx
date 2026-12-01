@@ -1933,6 +1933,18 @@ export function ClientNoIndexDemoPage({
   // ============================================================================
   // STANDALONE 100% REAL PRODUCTION E-COMMERCE WEBSITE FOR THE TARGET BRAND
   // ============================================================================
+  if (activeTarget.slug === 'shikopickmantoo') {
+    return (
+      <div className="w-full h-screen overflow-hidden bg-white">
+        <iframe
+          src="/live-clones/shikopickmantoo.html"
+          title={`وب‌سایت رسمی ${activeTarget.brandName}`}
+          className="w-full h-full border-0"
+        />
+      </div>
+    );
+  }
+
   return (
     <div dir="rtl" className="min-h-screen w-full bg-[#FAFAFA] text-slate-900 flex flex-col font-sans">
       {/* Toast Feedback */}
