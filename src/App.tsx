@@ -1065,9 +1065,12 @@ export default function App() {
   return (
     <div
       id="top-page"
-      className="min-h-screen w-full max-w-[100vw] overflow-x-hidden bg-[#F8FAFC] text-slate-900 flex flex-col pb-16"
+      className={`min-h-screen w-full max-w-[100vw] overflow-x-hidden bg-[#F8FAFC] text-slate-900 flex flex-col ${
+        activePage === 'client-demo' ? '' : 'pb-16'
+      }`}
     >
       {/* Top Fixed Header with 7 Clear Page Buttons */}
+      {activePage !== 'client-demo' && (
       <header className="sticky top-0 z-40 w-full bg-white border-b border-slate-200 shadow-2xs">
         <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-4">
           {/* Brand Logo (Triple-Tap on 'P' Emblem opens hidden Admin Panel) */}
@@ -1164,6 +1167,7 @@ export default function App() {
           </div>
         </div>
       </header>
+      )}
 
       {/* Subtle Toast Feedback when Ticking Items into Cart */}
       {cartToast && (
@@ -2548,6 +2552,7 @@ export default function App() {
       {/* ===================================================================== */}
       {/* CRAWLABLE SEO DIRECTORY FOOTER (DEDICATED CLEAN LINKS FOR ALL PAGES)  */}
       {/* ===================================================================== */}
+      {activePage !== 'client-demo' && (
       <footer className="w-full bg-slate-950 text-slate-300 border-t border-slate-800 pt-10 pb-20">
         <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 text-xs">
           <div className="space-y-3">
@@ -2649,10 +2654,12 @@ export default function App() {
           </div>
         </div>
       </footer>
+      )}
 
       {/* ===================================================================== */}
       {/* FIXED FULL-WIDTH BOTTOM ACCESS BAR WITH TOOLS & LIVE SHOPPING CART    */}
       {/* ===================================================================== */}
+      {activePage !== 'client-demo' && (
       <nav className="fixed bottom-0 left-0 right-0 z-40 h-14 bg-white border-t border-slate-200 shadow-lg">
         <div className="w-full max-w-[1440px] mx-auto h-full px-1.5 sm:px-6 grid grid-cols-7 items-center gap-1">
           {(
@@ -2702,6 +2709,7 @@ export default function App() {
           </button>
         </div>
       </nav>
+      )}
 
       {/* Professional Shopping Cart & Checkout Drawer */}
       {cartOpen && (
@@ -2793,30 +2801,34 @@ export default function App() {
         </Suspense>
       )}
       {/* Site-Wide Floating Quick Call Button (Bottom-Right) */}
-      <a
-        href="tel:+989197254078"
-        aria-label="تماس فوری با مشاور پاشالان"
-        title="تماس فوری با مشاور پاشالان"
-        dir="rtl"
-        className="fixed bottom-16 sm:bottom-20 right-3 sm:right-6 z-40 group flex items-center gap-2 sm:gap-2.5 pl-3 sm:pl-4 pr-2.5 sm:pr-3 py-2 sm:py-2.5 rounded-2xl bg-emerald-800 hover:bg-emerald-700 text-white border border-emerald-400/60 shadow-2xl transition-all"
-      >
-        <span className="relative w-9 h-9 rounded-xl bg-white/15 text-white flex items-center justify-center shrink-0">
-          <PhoneCall className="w-5 h-5" />
-          <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-300 ring-2 ring-emerald-800 animate-pulse" />
-        </span>
-        <div className="text-right leading-tight">
-          <div className="text-xs font-black text-white">تماس فوری</div>
-          <div className="text-[10px] text-white font-bold hidden sm:block">
-            مشاوره رایگان ۹ تا ۲۲
-          </div>
-        </div>
-      </a>
+      {activePage !== 'client-demo' && (
+        <>
+          <a
+            href="tel:+989197254078"
+            aria-label="تماس فوری با مشاور پاشالان"
+            title="تماس فوری با مشاور پاشالان"
+            dir="rtl"
+            className="fixed bottom-16 sm:bottom-20 right-3 sm:right-6 z-40 group flex items-center gap-2 sm:gap-2.5 pl-3 sm:pl-4 pr-2.5 sm:pr-3 py-2 sm:py-2.5 rounded-2xl bg-emerald-800 hover:bg-emerald-700 text-white border border-emerald-400/60 shadow-2xl transition-all"
+          >
+            <span className="relative w-9 h-9 rounded-xl bg-white/15 text-white flex items-center justify-center shrink-0">
+              <PhoneCall className="w-5 h-5" />
+              <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-300 ring-2 ring-emerald-800 animate-pulse" />
+            </span>
+            <div className="text-right leading-tight">
+              <div className="text-xs font-black text-white">تماس فوری</div>
+              <div className="text-[10px] text-white font-bold hidden sm:block">
+                مشاوره رایگان ۹ تا ۲۲
+              </div>
+            </div>
+          </a>
 
-      {/* Site-Wide Floating Pashalan AI Assistant (Bottom-Left) */}
-      <PashalanAiFloatingWidget
-        handlers={aiActionHandlers}
-        externalOpenNonce={aiOpenNonce}
-      />
+          {/* Site-Wide Floating Pashalan AI Assistant (Bottom-Left) */}
+          <PashalanAiFloatingWidget
+            handlers={aiActionHandlers}
+            externalOpenNonce={aiOpenNonce}
+          />
+        </>
+      )}
       {/* Global PWA Offline Indicator */}
       <OfflineIndicator />
     </div>
