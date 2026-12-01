@@ -279,6 +279,124 @@ function githubPagesSpaFallbackPlugin() {
           fs.mkdirSync(routeDir, { recursive: true });
           fs.writeFileSync(path.join(routeDir, 'index.html'), routeHtml, 'utf8');
         }
+
+        // Pre-render private No-Index DM outreach demo routes (/demo and /demo/:slug)
+        // These routes return HTTP 200 for instant loading in Instagram's in-app browser,
+        // carry strict <meta name="robots" content="noindex, nofollow, noarchive" />,
+        // and are NEVER listed in sitemap.xml.
+        const noIndexDemos = [
+          {
+            route: 'demo',
+            title: 'لیست ۱۰ دموی اختصاصی تبدیل پیج اینستاگرام به سایت (No-Index) — پاشالان',
+            desc: 'پیش‌نمایش زنده و تعاملی ۱۰ فروشگاه اختصاصی طراحی‌شده برای پیج‌های پرفروش اینستاگرام با قابلیت تست سبد خرید، انتخاب سایز و درگاه ۴ قسطه اسنپ‌پی.',
+          },
+          {
+            route: 'demo/manto-sorena',
+            title: 'وب‌سایت فروشگاهی مزون مانتو سورنا (sorenastudio.ir) — پیش‌نمایش اختصاصی پاشالان',
+            desc: 'دموی زنده سایت فروشگاهی مزون مانتو سورنا با جدول سایزبندی ۳۶ تا ۴۸، کسر خودکار موجودی رنگ و سایز، پرداخت ۴ قسطه اسنپ‌پی و ارسال رایگان.',
+          },
+          {
+            route: 'demo/katoni-parsa',
+            title: 'وب‌سایت فروشگاهی کتانی‌شاپ پارسا (parsakicks.com) — پیش‌نمایش اختصاصی پاشالان',
+            desc: 'دموی زنده سایت فروشگاهی کتانی‌شاپ پارسا با فیلتر سریع سایز ۳۷ تا ۴۵، خرید ۴ قسطه بدون سود اسنپ‌پی و ارسال تیپاکس و پست پیشتاز.',
+          },
+          {
+            route: 'demo/rozhina-skin',
+            title: 'وب‌سایت فروشگاهی روتین پوستی روژینا (rozhinaglow.ir) — پیش‌نمایش اختصاصی پاشالان',
+            desc: 'دموی زنده فروشگاه مراقبت پوست و آرایشی روژینا با فیلتر نوع پوست (چرب، خشک، مختلط)، تضمین اصالت و باشگاه امتیاز مشتریان.',
+          },
+          {
+            route: 'demo/mahbanoo-scarf',
+            title: 'وب‌سایت فروشگاهی شال و روسری ماه‌بانو (mahbanooscarf.ir) — پیش‌نمایش اختصاصی پاشالان',
+            desc: 'دموی زنده گالری آنلاین شال و روسری ماه‌بانو با انتخاب رنگ تصویری، پیشنهاد ست هم‌رنگ و محاسبه خودکار پست پیشتاز.',
+          },
+          {
+            route: 'demo/kian-parfum',
+            title: 'وب‌سایت فروشگاهی عطر نیش کیان (kianparfum.com) — پیش‌نمایش اختصاصی پاشالان',
+            desc: 'دموی زنده فروشگاه عطر و دکانت اصل کیان با انتخاب حجم ۱۰ تا ۱۰۰ میل، جدول نت‌های بویایی، اینماد و خرید اقساطی اسنپ‌پی.',
+          },
+          {
+            route: 'demo/dorsa-gold',
+            title: 'وب‌سایت گالری طلا درسا (dorsagold.ir) — پیش‌نمایش اختصاصی پاشالان',
+            desc: 'دموی زنده وب‌سایت گالری طلا و جواهر درسا با محاسبه خودکار قیمت بر اساس نرخ لحظه‌ای گرم طلا و صدور فاکتور رسمی دیجیتال.',
+          },
+          {
+            route: 'demo/lavin-home',
+            title: 'وب‌سایت فروشگاه خانه و آشپزخانه لاوین (lavinhome.com) — پیش‌نمایش اختصاصی پاشالان',
+            desc: 'دموی زنده فروشگاه لوازم آشپزخانه و جهیزیه لاوین متصل به موتور جستجوی ترب، ایمالز و درگاه خرید ۴ قسطه اسنپ‌پی.',
+          },
+          {
+            route: 'demo/aria-charm',
+            title: 'وب‌سایت فروشگاه چرم دست‌دوز آریا (ariacharm.com) — پیش‌نمایش اختصاصی پاشالان',
+            desc: 'دموی زنده فروشگاه کیف و محصولات چرم طبیعی آریا با قابلیت انتخاب رنگ چرم، ثبت متن حکاکی اختصاصی و ضمانت‌نامه دیجیتال.',
+          },
+          {
+            route: 'demo/radin-gadget',
+            title: 'وب‌سایت فروشگاه گجت‌استور رادین (radingadget.com) — پیش‌نمایش اختصاصی پاشالان',
+            desc: 'دموی زنده فروشگاه لوازم جانبی موبایل و گجت رادین با فیلتر هوشمند مدل گوشی، سینک خودکار قیمت با ترب و ارسال فوری.',
+          },
+          {
+            route: 'demo/damoon-coffee',
+            title: 'وب‌سایت رُستری قهوه دامون (damooncoffee.ir) — پیش‌نمایش اختصاصی پاشالان',
+            desc: 'دموی زنده فروشگاه آنلاین رُستری قهوه دامون با انتخاب درجه آسیاب (اسپرسو، موکاپات، فرنچ‌پرس) و وزن بسته ۲۵۰ گرم تا ۱ کیلو.',
+          },
+        ];
+
+        for (const demo of noIndexDemos) {
+          const safeTitle = escapeHtmlAttr(demo.title);
+          const safeDesc = escapeHtmlAttr(demo.desc);
+          const demoUrl = `https://pashalan.ir/${demo.route}`;
+          const demoHtml = htmlContent
+            .replace(/<title>[\s\S]*?<\/title>/, `<title>${safeTitle}</title>`)
+            .replace(
+              /<meta\s+name="description"\s+content="[^"]*"\s*\/>/,
+              `<meta name="description" content="${safeDesc}" />`
+            )
+            .replace(
+              /<meta\s+name="robots"\s+content="[^"]*"\s*\/>/,
+              '<meta name="robots" content="noindex, nofollow, noarchive" />\n    <meta name="googlebot" content="noindex, nofollow, noarchive" />'
+            )
+            .replace(
+              /<link rel="canonical" href="https:\/\/pashalan\.ir\/" \/>/,
+              `<link rel="canonical" href="${demoUrl}" />`
+            )
+            .replace(
+              /<meta property="og:url" content="https:\/\/pashalan\.ir\/" \/>/,
+              `<meta property="og:url" content="${demoUrl}" />`
+            )
+            .replace(
+              /<meta\s+property="og:title"\s+content="[^"]*"\s*\/>/,
+              `<meta property="og:title" content="${safeTitle}" />`
+            )
+            .replace(
+              /<meta\s+property="og:description"\s+content="[^"]*"\s*\/>/,
+              `<meta property="og:description" content="${safeDesc}" />`
+            )
+            .replace(
+              /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/>/,
+              `<meta name="twitter:title" content="${safeTitle}" />`
+            )
+            .replace(
+              /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/>/,
+              `<meta name="twitter:description" content="${safeDesc}" />`
+            )
+            .replace(
+              /<h1[\s\S]*?<\/h1>/,
+              `<h1 style="font-size:clamp(22px,3.6vw,38px);font-weight:900;line-height:1.38;color:#FFFFFF;margin:0 0 14px;">${safeTitle}</h1>`
+            )
+            .replace(
+              /<p\s+style="font-size:14px;line-height:1\.9;color:#CBD5E1;max-width:880px;margin:0 0 22px;"\s*>[\s\S]*?<\/p>/,
+              `<p style="font-size:14px;line-height:1.9;color:#CBD5E1;max-width:880px;margin:0 0 22px;">${safeDesc}</p>`
+            );
+
+          const demoHtmlFile = path.join(distDir, `${demo.route}.html`);
+          fs.mkdirSync(path.dirname(demoHtmlFile), { recursive: true });
+          fs.writeFileSync(demoHtmlFile, demoHtml, 'utf8');
+
+          const demoDir = path.join(distDir, demo.route);
+          fs.mkdirSync(demoDir, { recursive: true });
+          fs.writeFileSync(path.join(demoDir, 'index.html'), demoHtml, 'utf8');
+        }
       }
     },
   };

@@ -102,6 +102,11 @@ const InstagramPillarArticleView = lazy(() =>
 const ReelsPromoStudio = lazy(() =>
   import('./components/ReelsPromoStudio').then((m) => ({ default: m.ReelsPromoStudio }))
 );
+const ClientNoIndexDemoPage = lazy(() =>
+  import('./components/ClientNoIndexDemoPage').then((m) => ({
+    default: m.ClientNoIndexDemoPage,
+  }))
+);
 export type ActivePageView =
   | 'home'
   | 'templates'
@@ -112,7 +117,8 @@ export type ActivePageView =
   | 'about'
   | 'contact'
   | 'auth'
-  | 'reels-promo';
+  | 'reels-promo'
+  | 'client-demo';
 
 type HomeSectionRouteKey = 'domain-checker' | 'ai-studio' | 'calculator' | 'tracker';
 
@@ -121,6 +127,7 @@ function resolveInitialLocationState(): {
   selectedCategory: IndustryCategory;
   selectedBlogArticle: BlogArticle | null;
   selectedPluginSlug: string | null;
+  selectedDemoSlug: string | null;
   activeHomeSectionRoute: HomeSectionRouteKey | null;
 } {
   if (typeof window === 'undefined') {
@@ -129,6 +136,7 @@ function resolveInitialLocationState(): {
       selectedCategory: 'all',
       selectedBlogArticle: null,
       selectedPluginSlug: null,
+      selectedDemoSlug: null,
       activeHomeSectionRoute: null,
     };
   }
@@ -142,6 +150,7 @@ function resolveInitialLocationState(): {
         selectedCategory: 'all',
         selectedBlogArticle: null,
         selectedPluginSlug: slug,
+        selectedDemoSlug: null,
         activeHomeSectionRoute: null,
       };
     }
@@ -154,18 +163,34 @@ function resolveInitialLocationState(): {
         selectedCategory: catId as IndustryCategory,
         selectedBlogArticle: null,
         selectedPluginSlug: null,
+        selectedDemoSlug: null,
         activeHomeSectionRoute: null,
       };
     }
   }
 
   const rawPath = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
+  if (rawPath === '/demo' || rawPath.startsWith('/demo/')) {
+    const slug =
+      rawPath === '/demo'
+        ? 'hub'
+        : decodeURIComponent(rawPath.slice('/demo/'.length)).trim() || 'hub';
+    return {
+      activePage: 'client-demo',
+      selectedCategory: 'all',
+      selectedBlogArticle: null,
+      selectedPluginSlug: null,
+      selectedDemoSlug: slug,
+      activeHomeSectionRoute: null,
+    };
+  }
   if (rawPath === '/templates') {
     return {
       activePage: 'templates',
       selectedCategory: 'all',
       selectedBlogArticle: null,
       selectedPluginSlug: null,
+      selectedDemoSlug: null,
       activeHomeSectionRoute: null,
     };
   }
@@ -177,6 +202,7 @@ function resolveInitialLocationState(): {
         selectedCategory: catId as IndustryCategory,
         selectedBlogArticle: null,
         selectedPluginSlug: null,
+        selectedDemoSlug: null,
         activeHomeSectionRoute: null,
       };
     }
@@ -187,6 +213,7 @@ function resolveInitialLocationState(): {
       selectedCategory: 'all',
       selectedBlogArticle: null,
       selectedPluginSlug: null,
+      selectedDemoSlug: null,
       activeHomeSectionRoute: null,
     };
   }
@@ -198,6 +225,7 @@ function resolveInitialLocationState(): {
         selectedCategory: 'all',
         selectedBlogArticle: null,
         selectedPluginSlug: slug,
+        selectedDemoSlug: null,
         activeHomeSectionRoute: null,
       };
     }
@@ -208,6 +236,7 @@ function resolveInitialLocationState(): {
       selectedCategory: 'all',
       selectedBlogArticle: null,
       selectedPluginSlug: null,
+      selectedDemoSlug: null,
       activeHomeSectionRoute: null,
     };
   }
@@ -217,6 +246,7 @@ function resolveInitialLocationState(): {
       selectedCategory: 'all',
       selectedBlogArticle: null,
       selectedPluginSlug: null,
+      selectedDemoSlug: null,
       activeHomeSectionRoute: null,
     };
   }
@@ -228,6 +258,7 @@ function resolveInitialLocationState(): {
       selectedCategory: 'all',
       selectedBlogArticle: found,
       selectedPluginSlug: null,
+      selectedDemoSlug: null,
       activeHomeSectionRoute: null,
     };
   }
@@ -237,6 +268,7 @@ function resolveInitialLocationState(): {
       selectedCategory: 'all',
       selectedBlogArticle: null,
       selectedPluginSlug: null,
+      selectedDemoSlug: null,
       activeHomeSectionRoute: null,
     };
   }
@@ -246,6 +278,7 @@ function resolveInitialLocationState(): {
       selectedCategory: 'all',
       selectedBlogArticle: null,
       selectedPluginSlug: null,
+      selectedDemoSlug: null,
       activeHomeSectionRoute: null,
     };
   }
@@ -255,6 +288,7 @@ function resolveInitialLocationState(): {
       selectedCategory: 'all',
       selectedBlogArticle: null,
       selectedPluginSlug: null,
+      selectedDemoSlug: null,
       activeHomeSectionRoute: null,
     };
   }
@@ -264,6 +298,7 @@ function resolveInitialLocationState(): {
       selectedCategory: 'all',
       selectedBlogArticle: null,
       selectedPluginSlug: null,
+      selectedDemoSlug: null,
       activeHomeSectionRoute: null,
     };
   }
@@ -278,6 +313,7 @@ function resolveInitialLocationState(): {
       selectedCategory: 'all',
       selectedBlogArticle: null,
       selectedPluginSlug: null,
+      selectedDemoSlug: null,
       activeHomeSectionRoute: rawPath.slice(1) as HomeSectionRouteKey,
     };
   }
@@ -287,6 +323,7 @@ function resolveInitialLocationState(): {
     selectedCategory: 'all',
     selectedBlogArticle: null,
     selectedPluginSlug: null,
+    selectedDemoSlug: null,
     activeHomeSectionRoute: null,
   };
 }
@@ -304,6 +341,9 @@ export default function App() {
   );
   const [selectedPluginSlug, setSelectedPluginSlug] = useState<string | null>(
     initialRoute.selectedPluginSlug
+  );
+  const [selectedDemoSlug, setSelectedDemoSlug] = useState<string | null>(
+    initialRoute.selectedDemoSlug
   );
   const [livePluginsList, setLivePluginsList] =
     useState<ProPluginItem[]>(PRO_PLUGINS_CATALOG);
@@ -525,6 +565,19 @@ export default function App() {
         setActivePage('reels-promo');
         setSelectedBlogArticle(null);
         setSelectedPluginSlug(null);
+        setSelectedDemoSlug(null);
+        setActiveHomeSectionRoute(null);
+        return;
+      }
+      if (rawPath === '/demo' || rawPath.startsWith('/demo/')) {
+        const slug =
+          rawPath === '/demo'
+            ? 'hub'
+            : decodeURIComponent(rawPath.slice('/demo/'.length)).trim() || 'hub';
+        setActivePage('client-demo');
+        setSelectedDemoSlug(slug);
+        setSelectedBlogArticle(null);
+        setSelectedPluginSlug(null);
         setActiveHomeSectionRoute(null);
         return;
       }
@@ -542,6 +595,7 @@ export default function App() {
         setActivePage('home');
         setSelectedBlogArticle(null);
         setSelectedPluginSlug(null);
+        setSelectedDemoSlug(null);
         setActiveHomeSectionRoute(secKey);
         const anchorMap = {
           'domain-checker': 'domain-check',
@@ -560,6 +614,7 @@ export default function App() {
       setActivePage('home');
       setSelectedBlogArticle(null);
       setSelectedPluginSlug(null);
+      setSelectedDemoSlug(null);
       setActiveHomeSectionRoute(null);
     };
 
@@ -653,7 +708,7 @@ export default function App() {
 
   // Dynamic Per-Page, Per-Section, Per-Plugin, Per-Article & Per-Industry SEO + JSON-LD Engine
   useEffect(() => {
-    if (activePage === 'reels-promo') return;
+    if (activePage === 'reels-promo' || activePage === 'client-demo') return;
     const activeShelf =
       selectedCategory !== 'all'
         ? CATEGORY_SHELVES.find((s) => s.id === selectedCategory)
@@ -844,6 +899,7 @@ export default function App() {
       contact: '/contact',
       auth: '/auth',
       'reels-promo': '/reels-promo',
+      'client-demo': '/demo',
     };
     const nextPath = pathMap[page] || '/';
     if (window.location.pathname !== nextPath || window.location.hash) {
@@ -2415,6 +2471,27 @@ export default function App() {
             }
           >
             <ReelsPromoStudio onBackHome={() => navigateToPage('home')} />
+          </Suspense>
+        )}
+        {activePage === 'client-demo' && (
+          <Suspense
+            fallback={
+              <div className="py-20 text-center text-xs font-bold text-slate-500">
+                در حال بارگذاری دموی زنده فروشگاه اختصاصی شما...
+              </div>
+            }
+          >
+            <ClientNoIndexDemoPage
+              demoSlug={selectedDemoSlug || 'hub'}
+              onBackToPashalan={() => navigateToPage('home')}
+              onOrderThisDemo={(brandName, domainName) => {
+                setCustomServiceTitle(`طراحی سایت فروشگاهی اختصاصی «${brandName}» (${domainName})`);
+                setCustomServicePrice(20000000);
+                setOrderTargetKit(null);
+                setOrderTargetTier(null);
+                setOrderModalOpen(true);
+              }}
+            />
           </Suspense>
         )}
         {/* =================================================================== */}
