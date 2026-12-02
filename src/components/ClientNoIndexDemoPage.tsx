@@ -1931,13 +1931,27 @@ export function ClientNoIndexDemoPage({
   }
 
   // ============================================================================
-  // STANDALONE 100% REAL PRODUCTION E-COMMERCE WEBSITE FOR THE TARGET BRAND
+  // STANDALONE 100% REAL PRODUCTION E-COMMERCE WEBSITE FOR ALL 10 TARGET BRANDS
   // ============================================================================
-  if (activeTarget.slug === 'shikopickmantoo') {
+  const LIVE_CLONE_SLUGS = [
+    'shikopickmantoo',
+    'tezz-shoes',
+    'bermehgallery',
+    'seraj-zar',
+    'talashams1',
+    'kifokafshtork1',
+    'majlesi-arzan',
+    'mantomodel',
+    'zarvan-gallery021',
+    'fashion-zivaralat',
+  ];
+
+  if (LIVE_CLONE_SLUGS.includes(activeTarget.slug)) {
     return (
       <div className="w-full h-screen overflow-hidden bg-white">
         <iframe
-          src="/live-clones/shikopickmantoo.html"
+          key={activeTarget.slug}
+          src={`/live-clones/${activeTarget.slug}.html`}
           title={`وب‌سایت رسمی ${activeTarget.brandName}`}
           className="w-full h-full border-0"
         />
