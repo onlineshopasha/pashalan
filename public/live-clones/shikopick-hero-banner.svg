@@ -14,7 +14,7 @@
       <rect x="170" y="132" width="460" height="460" rx="64" />
     </clipPath>
   </defs>
-  <rect width="2170" height="725" fill="url(#bgGrad)" />
+  <rect width="2170" height="725" rx="28" fill="url(#bgGrad)" />
   <circle cx="1950" cy="120" r="360" fill="#BE185D" opacity="0.18" />
   <circle cx="380" cy="600" r="420" fill="#D97706" opacity="0.14" />
   <rect x="164" y="126" width="472" height="472" rx="68" fill="none" stroke="url(#goldText)" stroke-width="8" />

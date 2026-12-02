@@ -44,7 +44,7 @@ const heroBannerSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2170
       <rect x="170" y="132" width="460" height="460" rx="64" />
     </clipPath>
   </defs>
-  <rect width="2170" height="725" fill="url(#bgGrad)" />
+  <rect width="2170" height="725" rx="28" fill="url(#bgGrad)" />
   <circle cx="1950" cy="120" r="360" fill="#BE185D" opacity="0.18" />
   <circle cx="380" cy="600" r="420" fill="#D97706" opacity="0.14" />
   <rect x="164" y="126" width="472" height="472" rx="68" fill="none" stroke="url(#goldText)" stroke-width="8" />
@@ -105,17 +105,36 @@ async function buildClone() {
     ''
   );
 
-  // 2. Enforce strict noindex, nofollow, noarchive & base URL
+  // 2. Enforce strict noindex, nofollow, noarchive (NO <base> tag so /live-clones/... resolves to our own server!)
   html = html.replace(
     /<meta\s+name=['"]robots['"][^>]*>/gi,
     '<meta name="robots" content="noindex, nofollow, noarchive" />\n<meta name="googlebot" content="noindex, nofollow, noarchive" />'
   );
-  html = html.replace(
-    /<head>/i,
-    `<head>\n<base href="https://benicocollection.com/" />\n<meta name="robots" content="noindex, nofollow, noarchive" />\n<meta name="googlebot" content="noindex, nofollow, noarchive" />`
-  );
+  // Convert any protocol-relative //benicocollection.com URLs to https://benicocollection.com
+  html = html.replace(/(['"(])\/\/benicocollection\.com/gi, '$1https://benicocollection.com');
 
-  // 3. Convert WoodMart lazy.svg images to direct eager loading so all 70+ real product photos load immediately
+  // Remove cross-origin font preloads that cause CORS warnings since we load them same-origin
+  html = html.replace(/<link[^>]+data-rocket-preload[^>]+as=["']font["'][^>]*>/gi, '');
+
+  // 3. Hoist all <link rel="stylesheet"> tags from <body> into <head> to eliminate top-of-page FOUC / layout jump!
+  const bodyStartIdx = html.indexOf('<body');
+  if (bodyStartIdx !== -1) {
+    const headPart = html.slice(0, bodyStartIdx);
+    let bodyPart = html.slice(bodyStartIdx);
+    const bodyStylesheets = [];
+    bodyPart = bodyPart.replace(
+      /<link\b[^>]*rel=['"]stylesheet['"][^>]*>/gi,
+      (linkMatch) => {
+        bodyStylesheets.push(linkMatch);
+        return '';
+      }
+    );
+    html =
+      headPart.replace('</head>', `${bodyStylesheets.join('\n')}\n</head>`) + bodyPart;
+    console.log(`Hoisted ${bodyStylesheets.length} body stylesheets into <head> to prevent top-of-page jump.`);
+  }
+
+  // 4. Convert WoodMart lazy.svg images to direct eager loading so all 70+ real product photos load immediately
   html = html.replace(/<img\b[^>]*>/gi, (imgTag) => {
     const dataSrcMatch = imgTag.match(/\bdata-src=["']([^"']+)["']/i);
     const dataSrcsetMatch = imgTag.match(/\bdata-srcset=["']([^"']+)["']/i);
@@ -132,31 +151,45 @@ async function buildClone() {
     return updated;
   });
 
-  // 4. Replace Header & Mobile Logo URLs with @shikopickmantoo's custom horizontal SVG logo
+  // 5. Replace Header & Mobile Logo URLs with @shikopickmantoo's custom horizontal SVG logo
   html = html.replace(
     /https?:\/\/benicocollection\.com\/wp-content\/uploads\/2022\/10\/LOGO2-1-e1666645189788[^\s"'<>]*/gi,
     '/live-clones/shikopick-logo.svg'
   );
 
-  // 5. Replace Hero Black Friday Banner (which had "BENICO" on the shopping bag) with @shikopickmantoo's custom hero banner
+  // 6. Replace Hero Black Friday Banner with @shikopickmantoo's custom hero banner
   html = html.replace(
     /https?:\/\/benicocollection\.com\/wp-content\/uploads\/2026\/11\/IMG_0664[^\s"'<>]*/gi,
     '/live-clones/shikopick-hero-banner.svg'
   );
 
-  // 6. Replace Bale Social Channel Banner with @shikopickmantoo's Instagram & WhatsApp banner
+  // 7. Replace Bale Social Channel Banner with @shikopickmantoo's Instagram & WhatsApp banner
   html = html.replace(
     /https?:\/\/benicocollection\.com\/wp-content\/uploads\/2026\/05\/5bd2f431-bf8e-4afd-ad68-81b83a1ebe9b\.png/gi,
     '/live-clones/shikopick-social-banner.svg'
   );
 
-  // 7. Replace Favicon / App Icons with @shikopickmantoo's real Instagram logo
+  // 8. Replace Favicon / App Icons with @shikopickmantoo's real Instagram logo
   html = html.replace(
     /https?:\/\/benicocollection\.com\/wp-content\/uploads\/2022\/10\/cropped-IMG_20221013_012747_824_11zon\.webp[^\s"'<>]*/gi,
     '/images/real-ig/shikopickmantoo.jpg'
   );
 
-  // 8. Replace Footer Story & Address with @shikopickmantoo's real bio & address
+  // 9. Fix unconfigured header top-bar & delivery button texts
+  html = html.replace(/منوی نادرستی انتخاب شده است/g, 'مزون شیک و پیک مانتو · ۷ سال سابقه فروش آنلاین');
+  html = html.replace(/\(686\)\s*492-1044/g, '۰۹۰۳-۱۶۴۳۷۸۰');
+  html = html.replace(
+    /مدت زمان ارسال برای تمامی سفارشات 10 روز کاری/g,
+    'ارسال فوری با پست و تیپاکس | پشتیبانی: ۰۹۰۳۱۶۴۳۷۸۰'
+  );
+
+  // Disable WoodMart sticky-header scroll-slide class that causes top header jump on scroll/load
+  html = html.replace(
+    /whb-sticky-shadow whb-scroll-slide whb-sticky-real whb-hide-on-scroll/g,
+    'whb-sticky-shadow'
+  );
+
+  // 10. Replace Footer Story & Address with @shikopickmantoo's real bio & address
   html = html.replace(
     /مزون بنیکو کالکشن در سال 1397[\s\S]*?تاسیس شده است\./g,
     'مزون شیک و پیک مانتو (@shikopickmantoo) با ۷ سال سابقه درخشان در تولید و فروش آنلاین (تک و عمده) انواع مانتو کتی، پالتو، ترنچ‌کت، شومیز و ست مجلسی زنانه فعالیت می‌کند. شعار ما: برای شیک بودن کم هزینه کنید.'
@@ -166,7 +199,7 @@ async function buildClone() {
     'تهران — دفتر فروش و ارسال مستقیم تولیدی مزون شیک و پیک مانتو (ارسال فوری با پست پیشتاز و تیپاکس به سراسر ایران)'
   );
 
-  // 9. Replace all phone numbers & tel links with @shikopickmantoo's real phone (09031643780)
+  // 11. Replace all phone numbers & tel links with @shikopickmantoo's real phone (09031643780)
   const phonePatterns = [
     /0938-4934905/g,
     /09384934905/g,
@@ -183,13 +216,13 @@ async function buildClone() {
   }
   html = html.replace(/tel:0903-1643780/g, 'tel:+989031643780');
 
-  // 10. Replace Instagram & Social Links with @shikopickmantoo
+  // 12. Replace Instagram & Social Links with @shikopickmantoo
   html = html.replace(
     /https?:\/\/(www\.)?instagram\.com\/benico_collection\/?/gi,
     'https://www.instagram.com/shikopickmantoo/'
   );
 
-  // 11. Replace all Persian brand text mentions of بنیکو with مزون شیک و پیک مانتو
+  // 13. Replace all Persian brand text mentions of بنیکو with مزون شیک و پیک مانتو
   html = html.replace(/بلک فرایدی مزون بنیکو/g, 'کالکشن ویژه مزون شیک و پیک مانتو');
   html = html.replace(/جشنواره بلک فرایدی مزون بنیکو/g, 'کالکشن جدید مزون شیک و پیک مانتو');
   html = html.replace(/مزون بنیکو کالکشن/g, 'مزون شیک و پیک مانتو');
@@ -203,7 +236,7 @@ async function buildClone() {
   html = html.replace(/پالتو Nude بنیکو/g, 'پالتو Nude شیک و پیک');
   html = html.replace(/بنیکو/g, 'مزون شیک و پیک مانتو');
 
-  // 12. Inject Same-Origin @font-face override + Interactive Product Quick-View & Owner Floating Badge
+  // 14. Inject Same-Origin @font-face override + Layout Stability CSS + Interactive Product Quick-View
   const injectedHeadStyle = `
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" />
 <style id="pashalan-same-origin-fonts">
@@ -212,7 +245,7 @@ async function buildClone() {
     font-style: normal;
     font-family: "woodmart-font";
     src: url("/live-clones/fonts/woodmart-font-2-400.woff2") format("woff2");
-    font-display: swap;
+    font-display: block;
   }
   @font-face {
     font-family: "yekanbakh";
@@ -226,11 +259,41 @@ async function buildClone() {
     src: url("/live-clones/fonts/Iconly-light.woff") format("woff");
     font-weight: normal;
     font-style: normal;
-    font-display: swap;
+    font-display: block;
+  }
+  /* Stabilize top header and hero banner so there is ZERO jump on load */
+  .whb-header {
+    position: relative !important;
+    min-height: 110px;
+    background: #ffffff;
+  }
+  .whb-clone {
+    display: none !important;
   }
   .whb-main-header img[src*="shikopick-logo.svg"] {
-    max-height: 62px !important;
+    max-height: 64px !important;
     width: auto !important;
+    display: block !important;
+  }
+  img[src*="shikopick-hero-banner.svg"] {
+    width: 100% !important;
+    height: auto !important;
+    aspect-ratio: 2170 / 725 !important;
+    display: block !important;
+    border-radius: 20px !important;
+    object-fit: cover !important;
+  }
+  img[src*="shikopick-social-banner.svg"] {
+    width: 100% !important;
+    height: auto !important;
+    aspect-ratio: 1792 / 592 !important;
+    display: block !important;
+    border-radius: 20px !important;
+  }
+  /* Hide empty negative-gap sections above hero banner */
+  .elementor-element-ed6bde4,
+  .elementor-element-57b9a6b {
+    display: none !important;
   }
 </style>
 `;
