@@ -203,12 +203,6 @@
     <script>
       (function () {
         try {
-          window.__pashalanErrors = window.__pashalanErrors || [];
-          var primaryJs = '__PASHALAN_PRIMARY_JS__';
-          var backupJs = '__PASHALAN_BACKUP_JS__';
-          var primaryCss = '__PASHALAN_PRIMARY_CSS__';
-          var isDevMode = Boolean(document.querySelector('script[src="/src/main.tsx"]'));
-
           var hadController = Boolean(
             'serviceWorker' in navigator && navigator.serviceWorker.controller
           );
@@ -239,95 +233,6 @@
               window.location.reload();
             });
           }
-
-          window.addEventListener('error', function (ev) {
-            try {
-              if (ev && ev.message) {
-                window.__pashalanErrors.push('ERR: ' + ev.message);
-              }
-            } catch (e) {}
-          });
-
-          window.addEventListener('unhandledrejection', function (ev) {
-            try {
-              var reason = ev && ev.reason ? (ev.reason.message || String(ev.reason)) : 'unknown';
-              window.__pashalanErrors.push('PROMISE: ' + reason);
-            } catch (e) {}
-          });
-
-          // Recover ONLY if the primary /assets/ script actually emits a load error (never compete with an active slow download!)
-          var recoverApp = function () {
-            if (window.__pashalanFallbackLoaded || window.__pashalanMounted || isDevMode) return;
-            window.__pashalanFallbackLoaded = true;
-            var fallbackJsUrl =
-              backupJs.indexOf('__PASHALAN') === -1 ? backupJs : '/assets/pashalan-v2.js';
-            var s = document.createElement('script');
-            s.type = 'module';
-            s.src = fallbackJsUrl;
-            s.onerror = function () {
-              window.__pashalanErrors.push('BACKUP_LOAD_FAIL: ' + fallbackJsUrl);
-            };
-            document.head.appendChild(s);
-          };
-
-          window.addEventListener(
-            'error',
-            function (ev) {
-              var t = ev && ev.target;
-              if (
-                t &&
-                t.tagName === 'SCRIPT' &&
-                t.src &&
-                t.src.indexOf('/assets/') !== -1
-              ) {
-                window.__pashalanErrors.push('ASSET_FAIL: ' + t.src);
-                recoverApp();
-              }
-            },
-            true
-          );
-
-          setTimeout(function () {
-            if (window.__pashalanMounted || isDevMode) return;
-            var showDiag = function (netInfo) {
-              if (window.__pashalanMounted) return;
-              var box = document.getElementById('pashalan-boot-diag');
-              if (!box) {
-                box = document.createElement('div');
-                box.id = 'pashalan-boot-diag';
-                box.dir = 'rtl';
-                box.style.cssText =
-                  'position:fixed;bottom:14px;left:14px;right:14px;max-width:720px;margin:0 auto;background:#0F172A;color:#F8FAFC;border:1px solid #38BDF8;border-radius:16px;padding:14px 16px;z-index:99999;font-family:Vazirmatn,Tahoma,sans-serif;font-size:12px;line-height:1.8;box-shadow:0 16px 40px rgba(0,0,0,0.35);';
-                document.body.appendChild(box);
-              }
-              var errText = (window.__pashalanErrors || []).slice(0, 3).join(' | ') || 'none';
-              box.innerHTML =
-                '<div style="font-weight:900;color:#38BDF8;margin-bottom:4px;">اینترنت فعلی در دانلود فایل‌های برنامه تاخیر دارد</div>' +
-                '<div style="color:#CBD5E1;font-family:monospace;font-size:11px;direction:ltr;text-align:left;word-break:break-all;margin-bottom:8px;">' +
-                'NET: ' + netInfo + ' | ERR: ' + errText +
-                '</div>' +
-                '<button onclick="window.location.reload()" style="background:#2563EB;color:#fff;border:none;border-radius:10px;padding:8px 14px;font-weight:800;cursor:pointer;">تلاش مجدد برای باز کردن سایت</button>';
-            };
-            try {
-              var probeUrl =
-                primaryJs.indexOf('__PASHALAN') === -1 ? primaryJs : '/assets/pashalan-v2.js';
-              var xhr = new XMLHttpRequest();
-              xhr.open('HEAD', probeUrl, true);
-              xhr.timeout = 8000;
-              xhr.onload = function () {
-                showDiag('HEAD ' + xhr.status + ' (' + (xhr.getResponseHeader('x-cache') || 'no-cache-hdr') + ')');
-              };
-              xhr.onerror = function () {
-                showDiag('HEAD_NETWORK_ERROR');
-              };
-              xhr.ontimeout = function () {
-                showDiag('HEAD_TIMEOUT_8S');
-              };
-              xhr.send();
-            } catch (e) {
-              showDiag('PROBE_EXC: ' + e);
-            }
-          }, 18000);
         } catch (e) {}
       })();
     </script>
